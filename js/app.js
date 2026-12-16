@@ -10,6 +10,7 @@
   const DB = window.W2PokemonDB;
   const TC = window.W2TypeCalc;
   const SC = window.W2StatCalc;
+  const MA = window.W2MoveAdvisor;
   const I = window.W2Icons;
 
   const FRIENDSHIP_EVO_IDS = new Set([42, 133, 298, 447, 527, 541]);
@@ -382,6 +383,137 @@
     };
   }
 
+  function renderMoveRecRowHtml(m, rec, curStage) {
+    const atkSet = new Set(TC.getActualAttackTypes(m).types);
+    const alreadyHasType = !rec.isSetup && atkSet.has(rec.type);
+    const catLbl = rec.category === 'phys' ? 'Vật lý' : (rec.category === 'spec' ? 'Đặc biệt' : 'Buff');
+    return `
+      <div class="move-rec-row">
+        <div class="move-rec-main">
+          <div class="move-rec-top">
+            <strong>${esc(rec.name)}</strong>
+            ${typePill(rec.type)}
+            <span class="small muted">${catLbl}${rec.bp ? ` · <span class="mono">${rec.bp} BP</span>` : ''}</span>
+            ${rec.isStab ? `<span class="stab-tag">STAB</span>` : ''}
+          </div>
+          <div class="small muted">
+            <strong style="color:var(--ink-secondary)">${esc(rec.sourceBadge)}</strong> · ${esc(rec.sourceWhere)}
+            ${rec.unlockStage > curStage ? `<span class="stage-future-tag">Mở ở Stage ${rec.unlockStage}</span>` : ''}
+          </div>
+          <div class="small" style="color:var(--ink-secondary)">${esc(rec.reason)}</div>
+        </div>
+        ${!rec.isSetup && !alreadyHasType ? `
+          <button type="button" class="btn btn-sm" data-sim-move-uid="${m.uid}" data-sim-move-type="${rec.type}" data-sim-move-name="${esc(rec.name)}" title="Giả lập đã học chiêu hệ này để tính lại Ma trận &amp; Độ phủ">
+            ${I.svg('plus', 12)} Giả lập
+          </button>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  function renderGymMoveAdvisorPanel(boss, showBossPicker = false) {
+    if (!MA || !boss) return '';
+    const activeTeam = getActiveCombatTeam();
+    if (activeTeam.length === 0) return '';
+    const curStage = Number(S.data.currentStage);
+    const teamRecs = MA.recommendForTeam(activeTeam, boss, curStage);
+    if (!teamRecs.length) return '';
+
+    const upgradeCount = teamRecs.filter(r => r.status === 'upgrade' && r.recommendations.length > 0).length;
+    const statusMeta = {
+      upgrade: { label: 'Nên bổ sung', cls: 'warn' },
+      ready:   { label: 'Đủ chiêu tốt', cls: 'great' },
+      bench:   { label: 'Nên dự bị', cls: 'danger' }
+    };
+
+    const pickerHtml = showBossPicker ? `
+      <div class="plan-boss-picker">
+        <label for="teamAdvisorBossSelect" class="small muted" style="font-weight:600;white-space:nowrap">Mục tiêu:</label>
+        <select id="teamAdvisorBossSelect" class="select select-compact" aria-label="Chọn Gym hoặc Boss cần chuẩn bị chiêu">
+          ${window.W2_BOSSES.map(b => `<option value="${b.id}" ${b.id === boss.id ? 'selected' : ''}>${esc(b.category)} — ${esc(b.name)}</option>`).join('')}
+        </select>
+      </div>
+    ` : `<span class="small muted">${upgradeCount ? `${upgradeCount}/${teamRecs.length} con có chiêu nâng cấp` : 'Cả đội đã có bộ chiêu ổn'} · Chuẩn B2W2</span>`;
+
+    return `
+      <div class="panel" id="gymMoveAdvisorPanel" style="margin-bottom:16px">
+        <div class="panel-header">
+          <div>
+            <h3 class="panel-title">${I.svg('sparkles', 16)} Chiêu Nên Học Đánh ${esc(boss.name)}</h3>
+            <div class="small muted" style="margin-top:2px">Lọc đúng bộ chiêu hợp lệ bản White 2 (Lên cấp · TM/HM · Move Tutor) khớp Vật lý/Đặc biệt &amp; tiến độ Stage ${Math.max(curStage, boss.stage)}</div>
+          </div>
+          ${pickerHtml}
+        </div>
+
+        <div class="two-col-grid">
+          ${teamRecs.map(item => {
+            const m = item.member;
+            const st = statusMeta[item.status] || statusMeta.ready;
+            return `
+              <div class="move-advisor-card">
+                <div class="move-advisor-head">
+                  <div class="move-advisor-id">
+                    ${spriteHtml(m.spriteId || m.id, m.name, 'sm')}
+                    <div style="min-width:0">
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                        <strong>${esc(m.name)}</strong>
+                        <span class="small muted mono">Lv.${m.level || '?'}</span>
+                      </div>
+                      <div class="pill-row" style="margin-top:2px">${m.types.map(t => typePill(t)).join('')}</div>
+                    </div>
+                  </div>
+                  <span class="verdict-tag ${st.cls}" style="font-size:10.5px;padding:2px 8px">${st.label}</span>
+                </div>
+
+                ${item.currentGoodMoves.length ? `
+                  <div class="small" style="color:var(--good-ink)">
+                    <strong>Đã có chiêu khắc:</strong> ${item.currentGoodMoves.map(g => `${esc(g.name)} (${g.bp} BP)`).join(' · ')}
+                  </div>
+                ` : ''}
+
+                ${item.recommendations.length ? `
+                  <div class="move-rec-list">
+                    ${item.recommendations.map(rec => renderMoveRecRowHtml(m, rec, curStage)).join('')}
+                  </div>
+                ` : `
+                  <div class="small muted">
+                    ${item.status === 'bench'
+                      ? `Bất lợi hệ trước ${esc(boss.name)} — nên để dự bị, ưu tiên dồn TM/Shard cho con khác.`
+                      : `Bộ chiêu hiện tại đã đủ tốt cho trận ${esc(boss.name)}.`}
+                  </div>
+                `}
+
+                ${item.replaceHint && item.recommendations.length ? `
+                  <div class="small muted">Gợi ý thay cho ô yếu: <strong style="color:var(--ink-secondary)">${esc(item.replaceHint.name)}</strong></div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function bindSimMoveButtons(container = document) {
+    container.querySelectorAll('[data-sim-move-uid]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const uid = btn.dataset.simMoveUid;
+        const mt = btn.dataset.simMoveType;
+        const mvName = btn.dataset.simMoveName || mt;
+        const m = S.data.team.find(x => x.uid === uid);
+        if (!m || !mt) return;
+        const cur = new Set(m.moveTypes || []);
+        if (!cur.has(mt)) {
+          cur.add(mt);
+          S.updateTeamMember(uid, { moveTypes: [...cur] });
+          const vi = window.W2_TYPE_META[mt] ? window.W2_TYPE_META[mt].vi : mt;
+          toast(`Đã giả lập chiêu ${mvName} (hệ ${vi}) cho ${m.name}!`);
+          render();
+        }
+      });
+    });
+  }
+
   function renderBossPlanMatrix(boss) {
     const activeTeam = getActiveCombatTeam();
     const bossSelectHtml = `
@@ -557,6 +689,7 @@
           </div>
         ` : ''}
       </div>
+      ${renderGymMoveAdvisorPanel(boss, false)}
     `;
   }
 
@@ -890,6 +1023,18 @@
             <span class="small muted">STAB · Vật lý/Phép · Speed Check</span>
           </div>
           ${teamRecHtml}
+          ${!enemy.isWild && enemy.boss && MA && getActiveCombatTeam().length > 0 ? (() => {
+            const up = MA.recommendForTeam(getActiveCombatTeam(), enemy.boss, S.data.currentStage)
+              .filter(r => r.status === 'upgrade' && r.recommendations.length > 0);
+            if (!up.length) return '';
+            const sample = up[0].recommendations[0];
+            return `
+              <div class="move-jump-bar">
+                <span>${I.svg('sparkles', 14)} Có <strong>${up.length} Pokémon</strong> học thêm được chiêu đánh ${esc(enemy.boss.name)} tốt hơn (VD: <strong>${esc(up[0].member.name)}</strong> → <strong>${esc(sample.name)}</strong>).</span>
+                <button type="button" class="btn btn-sm btn-primary" id="btnJumpToMovePlan">Xem chiêu nên học</button>
+              </div>
+            `;
+          })() : ''}
         </div>
 
         ${hasDetails ? `
@@ -936,6 +1081,15 @@
       render();
     });
 
+    const btnJumpMove = document.getElementById('btnJumpToMovePlan');
+    if (btnJumpMove) btnJumpMove.addEventListener('click', () => {
+      S.data.battleMode = 'plan';
+      S.save();
+      render();
+      const panel = document.getElementById('gymMoveAdvisorPanel');
+      if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
     const abSel = document.getElementById('wildAbilitySelect');
     if (abSel) {
       abSel.addEventListener('change', () => {
@@ -957,6 +1111,7 @@
 
   function bindBattleEvents() {
     bindEnemyDetailEvents();
+    bindSimMoveButtons();
 
     document.querySelectorAll('[data-battle-mode]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1223,8 +1378,10 @@
   function renderTeamAnalyticsHtml() {
     const { activeTeam, defMatrix, holes, uncoveredOff } = computeTeamAnalytics();
     if (activeTeam.length === 0) return '';
+    const targetBoss = getEffectiveSelectedBoss();
 
     return `
+      ${renderGymMoveAdvisorPanel(targetBoss, true)}
       ${buildGapAdvisorHtml(holes, uncoveredOff)}
 
       <div class="panel" style="margin-bottom:16px">
@@ -1507,6 +1664,20 @@
                         </div>
                       ` : ''}
 
+                      ${(() => {
+                        if (!MA) return '';
+                        const targetBoss = getEffectiveSelectedBoss();
+                        const recInfo = MA.recommendForPokemon(m, targetBoss, S.data.currentStage);
+                        if (!recInfo || !recInfo.recommendations.length) return '';
+                        return `
+                          <div class="drawer-move-box">
+                            <div class="small" style="font-weight:700;color:var(--ink-secondary)">${I.svg('sparkles', 12)} Chiêu khuyên thêm đánh ${esc(targetBoss.name)}:</div>
+                            ${recInfo.recommendations.slice(0, 2).map(rec => renderMoveRecRowHtml(m, rec, Number(S.data.currentStage))).join('')}
+                            ${recInfo.replaceHint ? `<div class="small muted">Gợi ý thay ô yếu: <strong>${esc(recInfo.replaceHint.name)}</strong></div>` : ''}
+                          </div>
+                        `;
+                      })()}
+
                       ${(dex.evo || dex.build) ? `
                         <div class="evo-tip-box">
                           ${dex.evo ? `<div><strong>Tiến hóa:</strong> ${esc(dex.evo)}</div>` : ''}
@@ -1540,10 +1711,30 @@
     `;
   }
 
+  function bindTeamAnalyticsEvents() {
+    const slot = document.getElementById('teamAnalyticsSlot');
+    if (!slot) return;
+    bindSimMoveButtons(slot);
+    const sel = document.getElementById('teamAdvisorBossSelect');
+    if (sel) {
+      sel.addEventListener('change', () => {
+        S.data.selectedBossId = sel.value;
+        S.data.selectedBossSlot = 0;
+        const picked = window.W2_BOSSES.find(b => b.id === sel.value);
+        if (picked && S.data.bossGroupFilter !== 'all') S.data.bossGroupFilter = picked.group;
+        S.save();
+        render();
+      });
+    }
+  }
+
   function refreshTeamAnalyticsPartial() {
     refreshTelemetry();
     const slot = document.getElementById('teamAnalyticsSlot');
-    if (slot) slot.innerHTML = renderTeamAnalyticsHtml();
+    if (slot) {
+      slot.innerHTML = renderTeamAnalyticsHtml();
+      bindTeamAnalyticsEvents();
+    }
   }
 
   function bindPcBoxGridEvents() {
@@ -1800,6 +1991,9 @@
       });
     }
     bindPcBoxGridEvents();
+    bindTeamAnalyticsEvents();
+    const gridSlot = document.getElementById('teamGridSlot');
+    if (gridSlot) bindSimMoveButtons(gridSlot);
   }
 
   async function doTeamApiAdd(query) {

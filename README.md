@@ -12,7 +12,8 @@ Công cụ web / desktop app gọn nhẹ, tiếng Việt, thiết kế riêng ch
 * **🎮 Bộ giải mã `.sav` Gen 5 toàn diện (DSi / DeSmuME / melonDS):**
   * Kéo thả file `.sav` (512 KB) vào bất kỳ đâu trên trang hoặc bấm **Đọc .sav** (chỉ đọc).
   * Nhận diện đủ **164 Ability Gen 1–5**, **toàn bộ 559 chiêu thức Gen 1–5** (+ hệ, phân loại Vật lý/Đặc biệt/Hỗ trợ, PP), **Hidden Power chuẩn IVs Gen 5**, **Held Item**, **IVs**, **EVs**, **chỉ số thực (Real Stats)**, trạng thái **Trứng (Egg)**, **thanh Friendship** (báo mốc tiến hóa 220), số Huy hiệu và toàn bộ **24 PC Boxes** (tính chính xác Level theo đủ 6 đường cong EXP của 649 loài Gen 1–5).
-* **🎒 Team Của Tôi, Cố Vấn Lấp Lỗ Hổng & Nuzlocke:**
+* **🎒 Team Của Tôi, Cố Vấn Chiêu Đánh Gym & Nuzlocke:**
+  * **Gợi ý chiêu nên học cho từng Pokémon trong Team đánh Gym/Boss:** Dùng bộ dữ liệu learnset chính thức bản **Black 2 / White 2** (toàn bộ 649 loài, 54 TM/HM, 27 Shard Move Tutor & chỉ số BP chuẩn Gen 5), so sánh trực tiếp với 4 chiêu thật trong `.sav`, chỉ số Vật lý/Đặc biệt và tiến độ Stage hiện tại để gợi ý đúng chiêu học được ngay + vị trí TM/Tutor + nút **+ Giả lập** tính lại ma trận tức thì.
   * Tự động nối **Team ↔ PC Box ↔ Khu vực bắt ↔ TM & Shard Move Tutor** để gợi ý cách lấp lỗ hổng hệ ngay theo Stage hiện tại.
   * Cập nhật trực tiếp 6 chỉ số `HP/Atk/Def/SpA/SpD/Spe` ngay khi đổi Level trên thẻ Pokémon.
   * Hỗ trợ **chế độ Nuzlocke** (gom khu vực trùng tên & khóa 1 lượt bắt/khu ở tab Routes + đánh dấu **Ngất / RIP** trên thẻ Pokémon).
