@@ -113,7 +113,25 @@ window.W2_BOSSES = [
   {
     id: 'rival-hugh-undella', stage: 7, group: 'story', category: 'Rival', name: 'Hugh (Undella)', city: 'Undella Town',
     specialty: 'fighting', badge: 'Rival Battle', reward: 'Mở đường sang Route 13', levelCap: 41, challengeLevelCap: 45,
-    strategy: 'Hugh bất ngờ chặn đánh ngay khi bạn vừa đặt chân tới Undella Town (nhớ hồi máu trước ở Reversal Mountain!). Con starter & khỉ nguyên tố của Hugh đổi theo starter bạn chọn — mẫu dưới tương ứng bạn chọn Oshawott (Hugh cầm Serperior + Simisear).',
+    starterDependent: true,
+    strategy: 'Hugh bất ngờ chặn đánh ngay khi bạn vừa đặt chân tới Undella Town (nhớ hồi máu trước ở Reversal Mountain!). Chọn đúng Starter của bạn ở thanh trên để xem chính xác nhánh đội hình của Hugh.',
+    starterTeams: {
+      oshawott: [
+        { id: 521, name: 'Unfezant', level: 39, types: ['normal', 'flying'], ability: 'Super Luck', item: null, moves: ['Air Slash', 'Swagger', 'Taunt', 'Roost'], moveTypes: ['flying'] },
+        { id: 514, name: 'Simisear', level: 39, types: ['fire'], ability: 'Gluttony', item: null, moves: ['Flame Burst', 'Crunch', 'Acrobatics', 'Work Up'], moveTypes: ['fire', 'dark', 'flying'] },
+        { id: 497, name: 'Serperior', level: 41, types: ['grass'], ability: 'Overgrow', item: null, moves: ['Leaf Blade', 'Slam', 'Coil', 'Leech Seed'], moveTypes: ['grass', 'normal'] }
+      ],
+      snivy: [
+        { id: 521, name: 'Unfezant', level: 39, types: ['normal', 'flying'], ability: 'Super Luck', item: null, moves: ['Air Slash', 'Swagger', 'Taunt', 'Roost'], moveTypes: ['flying'] },
+        { id: 516, name: 'Simipour', level: 39, types: ['water'], ability: 'Gluttony', item: null, moves: ['Scald', 'Crunch', 'Acrobatics', 'Work Up'], moveTypes: ['water', 'dark', 'flying'] },
+        { id: 500, name: 'Emboar', level: 41, types: ['fire', 'fighting'], ability: 'Blaze', item: null, moves: ['Heat Crash', 'Arm Thrust', 'Take Down', 'Rollout'], moveTypes: ['fire', 'fighting', 'normal', 'rock'] }
+      ],
+      tepig: [
+        { id: 521, name: 'Unfezant', level: 39, types: ['normal', 'flying'], ability: 'Super Luck', item: null, moves: ['Air Slash', 'Swagger', 'Taunt', 'Roost'], moveTypes: ['flying'] },
+        { id: 512, name: 'Simisage', level: 39, types: ['grass'], ability: 'Gluttony', item: null, moves: ['Seed Bomb', 'Crunch', 'Acrobatics', 'Work Up'], moveTypes: ['grass', 'dark', 'flying'] },
+        { id: 503, name: 'Samurott', level: 41, types: ['water'], ability: 'Torrent', item: null, moves: ['Razor Shell', 'Revenge', 'Aqua Jet', 'Slash'], moveTypes: ['water', 'fighting', 'normal'] }
+      ]
+    },
     team: [
       { id: 521, name: 'Unfezant', level: 39, types: ['normal', 'flying'], ability: 'Super Luck', item: null, moves: ['Air Slash', 'Swagger', 'Taunt', 'Roost'], moveTypes: ['flying'] },
       { id: 514, name: 'Simisear', level: 39, types: ['fire'], ability: 'Gluttony', item: null, moves: ['Flame Burst', 'Crunch', 'Acrobatics', 'Work Up'], moveTypes: ['fire', 'dark', 'flying'] },
@@ -208,7 +226,28 @@ window.W2_BOSSES = [
   {
     id: 'rival-hugh-vr', stage: 9, group: 'story', category: 'Rival', name: 'Hugh (Victory Rd)', city: 'Victory Road',
     specialty: 'fighting', badge: 'Final Rival Check', reward: 'TM24 Thunderbolt!', levelCap: 57, challengeLevelCap: 61,
-    strategy: 'Thắng Hugh ở cuối Victory Road sẽ được tặng TM24 Thunderbolt siêu ngon! Cẩn thận Bouffalant rất trâu có Head Charge & Earthquake (đập bằng hệ Đấu sĩ). Mẫu dưới tương ứng bạn chọn Oshawott (Hugh cầm Serperior + Simisear).',
+    starterDependent: true,
+    strategy: 'Thắng Hugh ở cuối Victory Road sẽ được tặng TM24 Thunderbolt siêu ngon! Cẩn thận Bouffalant rất trâu có Head Charge & Earthquake (đập bằng hệ Đấu sĩ). Chọn đúng Starter của bạn để xem đúng đội hình của Hugh.',
+    starterTeams: {
+      oshawott: [
+        { id: 521, name: 'Unfezant', level: 55, types: ['normal', 'flying'], ability: 'Super Luck', item: null, moves: ['Air Cutter', 'Swagger', 'U-turn', 'FeatherDance'], moveTypes: ['flying', 'bug'] },
+        { id: 514, name: 'Simisear', level: 55, types: ['fire'], ability: 'Gluttony', item: null, moves: ['Flamethrower', 'Crunch', 'Acrobatics', 'Rock Slide'], moveTypes: ['fire', 'dark', 'flying', 'rock'] },
+        { id: 626, name: 'Bouffalant', level: 55, types: ['normal'], ability: 'Reckless', item: null, moves: ['Head Charge', 'Wild Charge', 'Megahorn', 'Earthquake'], moveTypes: ['normal', 'electric', 'bug', 'ground'] },
+        { id: 497, name: 'Serperior', level: 57, types: ['grass'], ability: 'Overgrow', item: null, moves: ['Leaf Blade', 'Coil', 'Dragon Tail', 'Giga Drain'], moveTypes: ['grass', 'dragon'] }
+      ],
+      snivy: [
+        { id: 521, name: 'Unfezant', level: 55, types: ['normal', 'flying'], ability: 'Super Luck', item: null, moves: ['Air Cutter', 'Swagger', 'U-turn', 'FeatherDance'], moveTypes: ['flying', 'bug'] },
+        { id: 516, name: 'Simipour', level: 55, types: ['water'], ability: 'Gluttony', item: null, moves: ['Scald', 'Crunch', 'Acrobatics', 'Rock Slide'], moveTypes: ['water', 'dark', 'flying', 'rock'] },
+        { id: 626, name: 'Bouffalant', level: 55, types: ['normal'], ability: 'Reckless', item: null, moves: ['Head Charge', 'Wild Charge', 'Megahorn', 'Earthquake'], moveTypes: ['normal', 'electric', 'bug', 'ground'] },
+        { id: 500, name: 'Emboar', level: 57, types: ['fire', 'fighting'], ability: 'Blaze', item: null, moves: ['Heat Crash', 'Hammer Arm', 'Head Smash', 'Roar'], moveTypes: ['fire', 'fighting', 'rock'] }
+      ],
+      tepig: [
+        { id: 521, name: 'Unfezant', level: 55, types: ['normal', 'flying'], ability: 'Super Luck', item: null, moves: ['Air Cutter', 'Swagger', 'U-turn', 'FeatherDance'], moveTypes: ['flying', 'bug'] },
+        { id: 512, name: 'Simisage', level: 55, types: ['grass'], ability: 'Gluttony', item: null, moves: ['Seed Bomb', 'Crunch', 'Acrobatics', 'Rock Slide'], moveTypes: ['grass', 'dark', 'flying', 'rock'] },
+        { id: 626, name: 'Bouffalant', level: 55, types: ['normal'], ability: 'Reckless', item: null, moves: ['Head Charge', 'Wild Charge', 'Megahorn', 'Earthquake'], moveTypes: ['normal', 'electric', 'bug', 'ground'] },
+        { id: 503, name: 'Samurott', level: 57, types: ['water'], ability: 'Torrent', item: null, moves: ['Aqua Jet', 'Razor Shell', 'Revenge', 'Megahorn'], moveTypes: ['water', 'fighting', 'bug'] }
+      ]
+    },
     team: [
       { id: 521, name: 'Unfezant', level: 55, types: ['normal', 'flying'], ability: 'Super Luck', item: null, moves: ['Air Cutter', 'Swagger', 'U-turn', 'FeatherDance'], moveTypes: ['flying', 'bug'] },
       { id: 514, name: 'Simisear', level: 55, types: ['fire'], ability: 'Gluttony', item: null, moves: ['Flamethrower', 'Crunch', 'Acrobatics', 'Rock Slide'], moveTypes: ['fire', 'dark', 'flying', 'rock'] },
@@ -347,8 +386,12 @@ window.W2_BOSSES = [
 ];
 
 window.W2BossDB = {
-  getEffectiveBoss(boss, mode) {
+  getEffectiveBoss(boss, mode, playerStarter = 'oshawott') {
     if (!boss) return null;
+    const baseTeam = (boss.starterTeams && boss.starterTeams[playerStarter])
+      ? boss.starterTeams[playerStarter]
+      : boss.team;
+
     if (mode === 'challenge') {
       if (boss.challengeTeam) {
         return {
@@ -358,14 +401,13 @@ window.W2BossDB = {
           team: boss.challengeTeam
         };
       }
-      // Scaled Challenge Mode (+4 levels) for bosses without a separate extra slot
       return {
         ...boss,
         activeMode: 'challenge',
         levelCap: boss.challengeLevelCap || boss.levelCap + 4,
-        team: boss.team.map(m => ({ ...m, level: Math.min(100, m.level + 4) }))
+        team: baseTeam.map(m => ({ ...m, level: Math.min(100, m.level + 4) }))
       };
     }
-    return { ...boss, activeMode: 'normal' };
+    return { ...boss, activeMode: 'normal', team: baseTeam };
   }
 };

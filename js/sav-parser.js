@@ -284,10 +284,22 @@ window.W2SavParser = (function () {
     const moves = [];
     const moveNames = [];
     const moveTypesSet = new Set();
+    const hiddenPower = (window.W2StatCalc && window.W2StatCalc.calcHiddenPower)
+      ? window.W2StatCalc.calcHiddenPower(ivs)
+      : null;
+
     for (let m = 0; m < 4; m++) {
       const mid = uv.getUint16(0x28 + m * 2, true);
       const pp = u[0x30 + m];
       if (!mid) continue;
+      if (mid === 237 && hiddenPower) {
+        const meta = window.W2_TYPE_META && window.W2_TYPE_META[hiddenPower.type];
+        const hpLabel = `Hidden Power [${meta ? meta.vi : hiddenPower.type} ${hiddenPower.power}]`;
+        moves.push({ id: mid, name: hpLabel, type: hiddenPower.type, category: 'spec', power: hiddenPower.power, pp });
+        moveNames.push(hpLabel);
+        moveTypesSet.add(hiddenPower.type);
+        continue;
+      }
       const info = MOVES_DB[mid];
       if (info) {
         moves.push({ id: mid, name: info[0], type: info[1], category: info[2], pp });
@@ -341,6 +353,7 @@ window.W2SavParser = (function () {
       nature,
       ivs,
       evs,
+      hiddenPower,
       moves,
       moveNames,
       moveTypes: [...moveTypesSet]

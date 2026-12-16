@@ -182,3 +182,35 @@ window.W2_TMS_GUIDE = [
   { code: 'TM36', move: 'Sludge Bomb', type: 'poison', cat: 'Đặc biệt', power: '90', stage: 10, where: 'Route 8 (Post-game).', bestFor: 'STAB Độc mạnh nhất cho Roserade, Weezing, Gengar.' },
   { code: 'TM04', move: 'Calm Mind', type: 'psychic', cat: 'Hỗ trợ', power: '—', stage: 10, where: 'Mua tại Poké Mart Striaton City (80,000₽ — Post-game).', bestFor: 'Tăng +1 SpA & SpD cho Reuniclus, Espeon, Chandelure, Sigilyph.' }
 ];
+
+// Canonical Nuzlocke Met-Location Zone normalizer (groups sub-areas into 1 shared catch zone!)
+window.W2WorldHelper = {
+  getZone(areaOrEncounter) {
+    if (areaOrEncounter && typeof areaOrEncounter === 'object') {
+      if (areaOrEncounter.zone) return areaOrEncounter.zone;
+      areaOrEncounter = areaOrEncounter.area || '';
+    }
+    const raw = String(areaOrEncounter || '').trim();
+    // Explicit mappings for multi-label White 2 areas
+    if (/^Route 19\b/i.test(raw)) return 'Route 19';
+    if (/^Route 20\b/i.test(raw)) return 'Route 20';
+    if (/^Route 4\b/i.test(raw)) return 'Route 4';
+    if (/^Route 5\b/i.test(raw)) return 'Route 5';
+    if (/^Route 6\b/i.test(raw)) return 'Route 6';
+    if (/^Route 11\b/i.test(raw)) return 'Route 11';
+    if (/^Route 13\b/i.test(raw)) return 'Route 13';
+    if (/^Route 22\b/i.test(raw)) return 'Route 22';
+    if (/^Undella\b/i.test(raw)) return 'Undella Bay';
+    if (/^Reversal Mountain\b/i.test(raw)) return 'Reversal Mountain';
+    if (/^Mistralton Cave\b/i.test(raw)) return 'Mistralton Cave';
+    if (/^Virbank Complex\b/i.test(raw)) return 'Virbank Complex';
+    if (/^Relic Passage\b/i.test(raw)) return 'Relic Passage';
+    if (/^Relic Castle\b/i.test(raw)) return 'Relic Castle';
+    if (/^Castelia Park\b/i.test(raw)) return 'Castelia City';
+    if (/^Castelia Sewers\b/i.test(raw)) return 'Castelia Sewers';
+    if (/^Driftveil City\b/i.test(raw)) return 'Driftveil City';
+    if (/^Village Bridge\b/i.test(raw)) return 'Village Bridge';
+    // General fallback: strip parenthetical qualifiers "(...)"
+    return raw.replace(/\s*\([^)]*\)\s*/g, '').trim() || raw;
+  }
+};

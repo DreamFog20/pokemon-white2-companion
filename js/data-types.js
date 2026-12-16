@@ -124,6 +124,25 @@ window.W2StatCalc = {
       return { value: calc ? calc[5] : null, exact: false };
     }
     return { value: null, exact: false };
+  },
+
+  /**
+   * Exact Gen 3-5 Hidden Power calculation from 6 IVs [HP, Atk, Def, SpA, SpD, Spe]
+   * Returns { type, power } (16 types excluding Normal; power 30..70)
+   */
+  calcHiddenPower(ivs) {
+    if (!Array.isArray(ivs) || ivs.length < 6) return null;
+    const [hp, atk, def, spa, spd, spe] = ivs;
+    const hpTypes = [
+      'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel',
+      'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'
+    ];
+    // Bit order in Gen 3-5 formula: HP(1), Atk(2), Def(4), Spe(8), SpA(16), SpD(32)
+    const y = (hp & 1) + ((atk & 1) << 1) + ((def & 1) << 2) + ((spe & 1) << 3) + ((spa & 1) << 4) + ((spd & 1) << 5);
+    const typeIdx = Math.floor((y * 15) / 63);
+    const x = ((hp >> 1) & 1) + (((atk >> 1) & 1) << 1) + (((def >> 1) & 1) << 2) + (((spe >> 1) & 1) << 3) + (((spa >> 1) & 1) << 4) + (((spd >> 1) & 1) << 5);
+    const power = Math.floor((x * 40) / 63) + 30;
+    return { type: hpTypes[typeIdx], power };
   }
 };
 

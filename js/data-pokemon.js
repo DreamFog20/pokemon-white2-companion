@@ -257,12 +257,46 @@ window.W2PokemonDB = {
       .slice(0, limit);
   },
 
+  normalizePokeApiSlug(query) {
+    let s = String(query || '').trim().toLowerCase();
+    if (/^\d+$/.test(s)) return s;
+    s = s
+      .replace(/♀/g, '-f')
+      .replace(/♂/g, '-m')
+      .replace(/['’]/g, '')
+      .replace(/\.\s+/g, '-')
+      .replace(/\./g, '')
+      .replace(/[\s_]+/g, '-')
+      .replace(/[^a-z0-9-]/g, '')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+
+    const aliases = {
+      'nidoranf': 'nidoran-f',
+      'nidoranm': 'nidoran-m',
+      'mrmime': 'mr-mime',
+      'mimejr': 'mime-jr',
+      'deoxys': 'deoxys-normal',
+      'wormadam': 'wormadam-plant',
+      'giratina': 'giratina-altered',
+      'shaymin': 'shaymin-land',
+      'basculin': 'basculin-red-striped',
+      'darmanitan': 'darmanitan-standard',
+      'tornadus': 'tornadus-incarnate',
+      'thundurus': 'thundurus-incarnate',
+      'landorus': 'landorus-incarnate',
+      'keldeo': 'keldeo-ordinary',
+      'meloetta': 'meloetta-aria'
+    };
+    return aliases[s] || s;
+  },
+
   async fetchFromPokeAPI(query) {
     const local = this.findLocal(query);
-    if (local && local.name.toLowerCase() === String(query).trim().toLowerCase()) {
+    if (local && (local.name.toLowerCase() === String(query).trim().toLowerCase() || String(local.id) === String(query).trim())) {
       return local;
     }
-    const slug = String(query).trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+    const slug = this.normalizePokeApiSlug(query);
     if (!slug) return null;
     if (this._apiCache[slug]) return this._apiCache[slug];
 

@@ -15,6 +15,7 @@ window.W2State = {
     selectedBossSlot: 0,
     bossMode: 'normal',       // 'normal' | 'challenge'
     bossGroupFilter: 'all',   // 'all' | 'gym' | 'story' | 'league' | 'postgame'
+    playerStarter: 'oshawott', // 'snivy' | 'tepig' | 'oshawott' (controls Rival Hugh team)
     showBattlePlan: true,
     customEnemy: null,
     battleMode: 'boss',
@@ -75,6 +76,7 @@ window.W2State = {
       friendship: typeof overrides.friendship === 'number' ? overrides.friendship : null,
       ivs: Array.isArray(overrides.ivs) ? overrides.ivs : null,
       evs: Array.isArray(overrides.evs) ? overrides.evs : null,
+      hiddenPower: overrides.hiddenPower || (Array.isArray(overrides.ivs) && window.W2StatCalc ? window.W2StatCalc.calcHiddenPower(overrides.ivs) : null),
       realStats: Array.isArray(overrides.realStats) ? overrides.realStats : null,
       note: overrides.note || ''
     };
@@ -124,18 +126,27 @@ window.W2State = {
     this.save();
   },
 
-  getCaughtAreas() {
-    const areas = {};
+  getCaughtZones() {
+    const zones = {};
     for (const k of Object.keys(this.data.caughtKeys)) {
       if (!this.data.caughtKeys[k]) continue;
       // key format: stage-area-pokemonId
       const parts = k.split('-');
       if (parts.length >= 3) {
         const area = parts.slice(1, -1).join('-');
-        areas[area] = k;
+        const zone = window.W2WorldHelper ? window.W2WorldHelper.getZone(area) : area;
+        zones[zone] = k;
       }
     }
-    return areas;
+    return zones;
+  },
+
+  detectStarterFromIds(ids) {
+    const set = new Set(ids);
+    if (set.has(501) || set.has(502) || set.has(503)) return 'oshawott';
+    if (set.has(498) || set.has(499) || set.has(500)) return 'tepig';
+    if (set.has(495) || set.has(496) || set.has(497)) return 'snivy';
+    return null;
   },
 
   getCurrentStageCap() {

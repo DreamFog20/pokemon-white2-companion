@@ -335,7 +335,15 @@
   // ==========================================================================
   function getEffectiveSelectedBoss() {
     const raw = window.W2_BOSSES.find(b => b.id === S.data.selectedBossId) || window.W2_BOSSES[4];
-    return window.W2BossDB.getEffectiveBoss(raw, S.data.bossMode);
+    return window.W2BossDB.getEffectiveBoss(raw, S.data.bossMode, S.data.playerStarter || 'oshawott');
+  }
+
+  function resolvePcMonDex(bm) {
+    if (!bm) return null;
+    const local = DB.findLocal(String(bm.id));
+    if (local) return local;
+    if (bm.dex && bm.dex.types && bm.dex.types.length) return bm.dex;
+    return null;
   }
 
   function getActiveEnemy() {
@@ -419,7 +427,7 @@
         let bestBenchEval = null;
         for (const bm of S.data.pcBox) {
           if (bm.isEgg) continue;
-          const bDex = DB.findLocal(String(bm.id));
+          const bDex = resolvePcMonDex(bm);
           if (!bDex) continue;
           const bMon = {
             id: bDex.id, name: bDex.name, types: bDex.types,
@@ -569,6 +577,17 @@
             <span class="meta-chip mono">${I.svg('zap', 13)} Cap Lv.${boss.levelCap}</span>
             <span class="meta-chip">${I.svg('award', 13)} ${esc(boss.reward)}</span>
           </div>
+
+          ${boss.starterDependent ? `
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+              <span class="small muted" style="font-weight:700">Starter của bạn:</span>
+              <div class="mode-switch" role="group" aria-label="Chọn Starter của bạn để đổi đội hình Rival Hugh">
+                <button class="mode-btn ${S.data.playerStarter === 'oshawott' ? 'active' : ''}" data-player-starter="oshawott" aria-pressed="${S.data.playerStarter === 'oshawott'}">Oshawott</button>
+                <button class="mode-btn ${S.data.playerStarter === 'snivy' ? 'active' : ''}" data-player-starter="snivy" aria-pressed="${S.data.playerStarter === 'snivy'}">Snivy</button>
+                <button class="mode-btn ${S.data.playerStarter === 'tepig' ? 'active' : ''}" data-player-starter="tepig" aria-pressed="${S.data.playerStarter === 'tepig'}">Tepig</button>
+              </div>
+            </div>
+          ` : ''}
 
           <div class="strategy-box">
             <strong>${I.svg('lightbulb', 14)} Chiến thuật qua ${esc(boss.name)}:</strong> ${esc(boss.strategy)}
@@ -925,6 +944,16 @@
       });
     });
 
+    document.querySelectorAll('[data-player-starter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        S.data.playerStarter = btn.dataset.playerStarter;
+        S.data.selectedBossSlot = 0;
+        S.save();
+        toast(`Đã đổi đội hình Rival Hugh theo Starter ${btn.textContent}!`);
+        render();
+      });
+    });
+
     document.querySelectorAll('[data-boss-group]').forEach(btn => {
       btn.addEventListener('click', () => {
         S.data.bossGroupFilter = btn.dataset.bossGroup;
@@ -1035,10 +1064,10 @@
     // 1. Defensive Hole Suggestions (find PC Box or Route catches that resist the hole!)
     for (const hType of holes.slice(0, 3)) {
       const suggestions = [];
-      // Check PC Box first
+      // Check PC Box first (supports both curated local & PokéAPI-hydrated PC Box mons)
       for (const bm of (S.data.pcBox || [])) {
         if (bm.isEgg) continue;
-        const dex = DB.findLocal(String(bm.id));
+        const dex = resolvePcMonDex(bm);
         if (!dex || teamNames.has(dex.name.toLowerCase())) continue;
         const { mult } = TC.getEffectiveness(hType, dex.types, bm.abilityName);
         if (mult < 1) {
@@ -1192,7 +1221,7 @@
         </div>
         <div class="pcbox-grid">
           ${S.data.pcBox.map((bm, idx) => {
-            const dex = DB.findLocal(String(bm.id));
+            const dex = resolvePcMonDex(bm);
             const name = bm.isEgg ? 'Trứng Pokémon' : (dex ? dex.name : (bm.nickname || `#${bm.id}`));
             const types = dex ? dex.types : [];
             return `
@@ -1204,7 +1233,7 @@
                     <span class="meta-chip mono">Box ${bm.box}</span>
                   </div>
                   <div class="pill-row" style="margin:4px 0">
-                    ${types.map(t => typePill(t)).join('')}
+                    ${types.length ? types.map(t => typePill(t)).join('') : (!bm.isEgg ? `<span class="meta-chip">#${bm.id}</span>` : '')}
                     ${bm.abilityName ? `<span class="small muted">${esc(bm.abilityName)}</span>` : ''}
                   </div>
                   <div class="small muted">
@@ -1212,7 +1241,7 @@
                     ${bm.heldItemName ? ` • <strong>Item: ${esc(bm.heldItemName)}</strong>` : ''}
                   </div>
                   ${bm.ivs ? `<div class="small muted mono">IV: ${bm.ivs.join('/')}</div>` : ''}
-                  ${!bm.isEgg && dex ? `<button class="btn btn-sm" style="margin-top:6px" data-pcbox-add="${idx}">${I.svg('plus', 12)} Đưa vào Team</button>` : ''}
+                  ${!bm.isEgg ? `<button class="btn btn-sm" style="margin-top:6px" data-pcbox-add="${idx}">${I.svg(dex ? 'plus' : 'globe', 12)} ${dex ? 'Đưa vào Team' : 'Tra & Đưa vào Team'}</button>` : ''}
                 </div>
               </div>
             `;
@@ -1270,6 +1299,11 @@
               const rs = m.realStats || (dex.stats ? SC.calcStats(dex.stats, m.level, m.ivs || undefined, m.evs || undefined, m.nature || '', m.id) : null);
               const statNames = ['HP','Atk','Def','SpA','SpD','Spe'];
 
+              const hpInfo = m.hiddenPower || (m.ivs && SC.calcHiddenPower ? SC.calcHiddenPower(m.ivs) : null);
+              const hpBadgeHtml = hpInfo && window.W2_TYPE_META[hpInfo.type]
+                ? `<div><strong>Hidden Power:</strong> ${typePill(hpInfo.type, `${hpInfo.power} BP`)}</div>`
+                : '';
+
               const telemetryHtml = (!m.isEgg && (m.nature || m.ivs || m.evs || m.heldItemName || friendPct !== null || movesDisp || rs)) ? `
                 <div class="sav-telemetry">
                   <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between">
@@ -1282,6 +1316,7 @@
                     </div>
                   ` : ''}
                   ${m.ivs ? `<div><strong>IVs:</strong> <span class="mono">${m.ivs.join('/')}</span>${m.evs ? ` &nbsp;•&nbsp; <strong>EVs:</strong> <span class="mono">${m.evs.join('/')}</span>` : ''}</div>` : ''}
+                  ${hpBadgeHtml}
                   ${movesDisp ? `<div><strong>Chiêu (PP):</strong> ${esc(movesDisp)}</div>` : ''}
                   ${friendPct !== null ? `
                     <div>
@@ -1506,13 +1541,28 @@
       });
     });
 
-    // Add from PC Box
+    // Add from PC Box (supports PokéAPI fetch on demand if not in local list)
     document.querySelectorAll('[data-pcbox-add]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const bm = S.data.pcBox[Number(btn.dataset.pcboxAdd)];
+      btn.addEventListener('click', async () => {
+        const idx = Number(btn.dataset.pcboxAdd);
+        const bm = S.data.pcBox[idx];
         if (!bm) return;
-        const dex = DB.findLocal(String(bm.id));
-        if (!dex) return;
+        let dex = resolvePcMonDex(bm);
+        if (!dex) {
+          toast(`Đang tra dữ liệu #${bm.id} từ PokéAPI...`);
+          dex = await DB.fetchFromPokeAPI(String(bm.id));
+          if (dex && !dex.error) {
+            bm.dex = { id: dex.id, name: dex.name, types: dex.types, stats: dex.stats, abilities: dex.abilities };
+            if (!bm.realStats && dex.stats) {
+              bm.realStats = SC.calcStats(dex.stats, bm.level, bm.ivs, bm.evs, bm.nature, bm.id);
+            }
+            S.save();
+          }
+        }
+        if (!dex || dex.error) {
+          toast(`Không tra được dữ liệu cho #${bm.id} (cần có mạng để tải từ PokéAPI).`);
+          return;
+        }
         const nonStab = (bm.moveTypes || []).filter(t => !dex.types.includes(t));
         const res = S.addToTeam(dex, {
           level: bm.level,
@@ -1525,6 +1575,7 @@
           friendship: bm.friendship,
           ivs: bm.ivs,
           evs: bm.evs,
+          hiddenPower: bm.hiddenPower || null,
           realStats: bm.realStats
         });
         toast(res.ok ? `Đã đưa ${dex.name} (Box ${bm.box}) vào Team!` : res.msg);
@@ -1552,7 +1603,7 @@
     const scope = S.data.routeFilterScope || 'upto';
     const fType = S.data.routeFilterType || 'all';
     const q = (S.data.routeSearch || '').trim().toLowerCase();
-    const caughtAreas = S.data.nuzlockeMode ? S.getCaughtAreas() : {};
+    const caughtZones = S.data.nuzlockeMode ? S.getCaughtZones() : {};
 
     const filtered = window.W2_ENCOUNTERS.filter(e => {
       if (scope === 'upto' && e.stage > curStage) return false;
@@ -1577,9 +1628,10 @@
       <div class="encounters-grid">
         ${filtered.map(e => {
           const key = `${e.stage}-${e.area}-${e.pokemonId}`;
+          const zone = window.W2WorldHelper ? window.W2WorldHelper.getZone(e) : e.area;
           const isCaught = !!S.data.caughtKeys[key];
-          const areaUsedKey = S.data.nuzlockeMode ? caughtAreas[e.area] : null;
-          const isNuzLocked = Boolean(areaUsedKey && areaUsedKey !== key);
+          const zoneUsedKey = S.data.nuzlockeMode ? caughtZones[zone] : null;
+          const isNuzLocked = Boolean(zoneUsedKey && zoneUsedKey !== key);
           const stInfo = window.W2_STAGES.find(s => s.stage === e.stage);
           return `
             <div class="encounter-card ${isCaught ? 'caught' : ''} ${isNuzLocked ? 'nuz-locked' : ''}">
@@ -1593,6 +1645,7 @@
                 <div class="pill-row" style="margin-bottom:6px">
                   ${e.types.map(t => typePill(t)).join('')}
                   <span class="meta-chip mono">${esc(stInfo ? stInfo.short : '')}</span>
+                  ${S.data.nuzlockeMode ? `<span class="meta-chip">Khu: ${esc(zone)}</span>` : ''}
                   ${isNuzLocked ? `<span class="meta-chip" style="color:var(--danger-ink)">${I.svg('lock', 11)} Đã dùng lượt bắt khu này</span>` : ''}
                 </div>
                 <div class="small muted" style="margin-bottom:9px">${esc(e.note)}</div>
@@ -2033,11 +2086,45 @@
             friendship: pm.friendship,
             ivs: pm.ivs,
             evs: pm.evs,
+            hiddenPower: pm.hiddenPower || null,
             realStats: pm.realStats
           });
         }
       }
-      S.data.pcBox = parsed.pcBox || [];
+
+      // Hydrate any PC Box Pokémon missing from local curated list via PokéAPI
+      const pcBox = parsed.pcBox || [];
+      const unknownPcIds = [...new Set(
+        pcBox.filter(bm => !bm.isEgg && !DB.findLocal(String(bm.id))).map(bm => bm.id)
+      )];
+      if (unknownPcIds.length > 0) {
+        const results = await Promise.allSettled(
+          unknownPcIds.slice(0, 30).map(id => DB.fetchFromPokeAPI(String(id)))
+        );
+        const fetchedMap = {};
+        results.forEach((r, i) => {
+          if (r.status === 'fulfilled' && r.value && !r.value.error) {
+            fetchedMap[unknownPcIds[i]] = r.value;
+          }
+        });
+        for (const bm of pcBox) {
+          const f = fetchedMap[bm.id] || DB.findLocal(String(bm.id));
+          if (f && !f.error) {
+            bm.dex = { id: f.id, name: f.name, types: f.types, stats: f.stats, abilities: f.abilities };
+            if (!bm.realStats && f.stats) {
+              bm.realStats = SC.calcStats(f.stats, bm.level, bm.ivs, bm.evs, bm.nature, bm.id);
+            }
+          }
+        }
+      }
+
+      S.data.pcBox = pcBox;
+      const detectedStarter = S.detectStarterFromIds([
+        ...parsed.party.map(p => p.id),
+        ...pcBox.map(p => p.id)
+      ]);
+      if (detectedStarter) S.data.playerStarter = detectedStarter;
+
       S.data.trainerMeta = {
         trainerName: parsed.trainerName,
         playtime: parsed.playtime,
@@ -2050,6 +2137,9 @@
       if (nextBoss) {
         S.data.selectedBossId = nextBoss.id;
         S.data.selectedBossSlot = 0;
+        if (S.data.bossGroupFilter !== 'all' && S.data.bossGroupFilter !== nextBoss.group) {
+          S.data.bossGroupFilter = 'all';
+        }
       }
       S.save();
       toast(`Đã nạp "${parsed.trainerName}" (${parsed.badgeCount} huy hiệu • ${S.data.team.length} Party • ${S.data.pcBox.length} PC Box)!`);
@@ -2071,6 +2161,9 @@
       if (matchingBoss) {
         S.data.selectedBossId = matchingBoss.id;
         S.data.selectedBossSlot = 0;
+        if (S.data.bossGroupFilter !== 'all' && S.data.bossGroupFilter !== matchingBoss.group) {
+          S.data.bossGroupFilter = 'all';
+        }
       }
       S.save();
       toast(`Đã chuyển tiến độ sang Stage ${newStage}`);
