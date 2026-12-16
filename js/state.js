@@ -1,22 +1,29 @@
 // ============================================================================
-// Persistent LocalStorage State Manager for Pokémon White 2 Companion
+// Persistent LocalStorage State Manager — V2
+// Supports: Team (with EVs, IVs, RealStats, Moves, HeldItem, Egg, Fainted),
+// PC Box, Challenge Mode, Nuzlocke Mode, Boss Plan Matrix, and JSON backup.
 // ============================================================================
 
 window.W2State = {
   STORAGE_KEY: 'pkmn_w2_companion_v1',
 
   data: {
-    currentStage: 5, // Updated default: Ready for Gym 5 Clay (or auto-updated by .sav)
+    currentStage: 5,
     activeTab: 'battle',
     activeGuideSubtab: 'typechart',
     selectedBossId: 'gym5-clay',
     selectedBossSlot: 0,
+    bossMode: 'normal',       // 'normal' | 'challenge'
+    bossGroupFilter: 'all',   // 'all' | 'gym' | 'story' | 'league' | 'postgame'
+    showBattlePlan: true,
     customEnemy: null,
     battleMode: 'boss',
     theme: 'dark',
     compactMode: false,
-    trainerMeta: null, // { trainerName, playtime, money, badgeCount }
+    nuzlockeMode: false,
+    trainerMeta: null,
     team: [],
+    pcBox: [],
     caughtKeys: {},
     routeFilterScope: 'upto',
     routeFilterType: 'all',
@@ -30,6 +37,7 @@ window.W2State = {
         const parsed = JSON.parse(raw);
         this.data = Object.assign({}, this.data, parsed);
         if (!Array.isArray(this.data.team)) this.data.team = [];
+        if (!Array.isArray(this.data.pcBox)) this.data.pcBox = [];
         if (!this.data.caughtKeys || typeof this.data.caughtKeys !== 'object') {
           this.data.caughtKeys = {};
         }
@@ -57,11 +65,17 @@ window.W2State = {
       types: [...(pokemon.types || ['normal'])],
       level: overrides.level || this.getCurrentStageCap(),
       ability: overrides.ability || (pokemon.abilities && pokemon.abilities[0]) || '',
+      heldItemName: overrides.heldItemName || '',
+      isEgg: !!overrides.isEgg,
+      fainted: !!overrides.fainted,
       moveTypes: overrides.moveTypes || [],
       moveNames: overrides.moveNames || [],
+      moves: overrides.moves || [],
       nature: overrides.nature || '',
       friendship: typeof overrides.friendship === 'number' ? overrides.friendship : null,
       ivs: Array.isArray(overrides.ivs) ? overrides.ivs : null,
+      evs: Array.isArray(overrides.evs) ? overrides.evs : null,
+      realStats: Array.isArray(overrides.realStats) ? overrides.realStats : null,
       note: overrides.note || ''
     };
     this.data.team.push(entry);
@@ -81,13 +95,20 @@ window.W2State = {
     this.save();
   },
 
+  toggleFainted(uid) {
+    const m = this.data.team.find(x => x.uid === uid);
+    if (!m) return;
+    m.fainted = !m.fainted;
+    this.save();
+  },
+
   loadSampleTeam() {
     const picks = [
-      { name: 'Dewott', level: 24, ability: 'Torrent', moveTypes: ['water', 'bug'], nature: 'Hardy' },
-      { name: 'Sandile', level: 28, ability: 'Intimidate', moveTypes: ['ground', 'dark', 'rock'], nature: 'Quiet (+SpA -Spe)' },
-      { name: 'Riolu', level: 23, ability: 'Inner Focus', moveTypes: ['fighting', 'normal'], nature: 'Brave (+Atk -Spe)', friendship: 200 },
-      { name: 'Growlithe', level: 23, ability: 'Flash Fire', moveTypes: ['fire', 'fighting'], nature: 'Hasty (+Spe -Def)', friendship: 210 },
-      { name: 'Sigilyph', level: 22, ability: 'Magic Guard', moveTypes: ['psychic', 'flying'], nature: 'Bashful' }
+      { name: 'Dewott', level: 24, ability: 'Torrent', heldItemName: 'Mystic Water', moveTypes: ['bug'], moveNames: ['Tackle','Fury Cutter','Water Gun','Razor Shell'], nature: 'Hardy' },
+      { name: 'Sandile', level: 28, ability: 'Intimidate', heldItemName: 'Soft Sand', moveTypes: ['rock'], moveNames: ['Bite','Rock Tomb','Crunch','Dig'], nature: 'Quiet (+SpA -Spe)' },
+      { name: 'Riolu', level: 23, ability: 'Inner Focus', moveTypes: ['normal'], moveNames: ['Rock Smash','Quick Attack','Return','Force Palm'], nature: 'Brave (+Atk -Spe)', friendship: 200 },
+      { name: 'Growlithe', level: 23, ability: 'Flash Fire', moveTypes: ['fighting','normal'], moveNames: ['Fire Fang','Reversal','Flame Wheel','Take Down'], nature: 'Hasty (+Spe -Def)', friendship: 210 },
+      { name: 'Sigilyph', level: 22, ability: 'Magic Guard', heldItemName: 'Exp. Share', moveTypes: [], moveNames: ['Psywave','Tailwind','Air Cutter','Psybeam'], nature: 'Bashful' }
     ];
     this.data.team = [];
     for (const pick of picks) {
@@ -103,15 +124,30 @@ window.W2State = {
     this.save();
   },
 
+  getCaughtAreas() {
+    const areas = {};
+    for (const k of Object.keys(this.data.caughtKeys)) {
+      if (!this.data.caughtKeys[k]) continue;
+      // key format: stage-area-pokemonId
+      const parts = k.split('-');
+      if (parts.length >= 3) {
+        const area = parts.slice(1, -1).join('-');
+        areas[area] = k;
+      }
+    }
+    return areas;
+  },
+
   getCurrentStageCap() {
     const st = window.W2_STAGES.find(s => s.stage === Number(this.data.currentStage));
-    return st ? st.cap : 33;
+    const baseCap = st ? st.cap : 33;
+    return this.data.bossMode === 'challenge' ? Math.min(100, baseCap + 4) : baseCap;
   },
 
   exportJson() {
     return JSON.stringify({
       app: 'pokemon-white2-companion',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       state: this.data
     }, null, 2);

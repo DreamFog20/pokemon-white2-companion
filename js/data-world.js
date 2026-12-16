@@ -106,10 +106,11 @@ window.W2_MOVE_TUTORS = [
     stage: 5,
     where: 'Ngôi nhà phía tây bắc thành phố',
     highlights: [
-      { move: 'Ice Punch / Fire Punch / ThunderPunch', cost: 10, note: 'CỰC NGON! Phủ hệ cho Lucario, Azumarill, Scrafty, Metagross, Electabuzz!' },
-      { move: 'Low Kick / Gunk Shot', cost: 8, note: 'Low Kick đánh nặng ký (Aggron, Lapras, Tyranitar) tới 120 BP.' },
-      { move: 'Seed Bomb / Dual Chop', cost: 6, note: 'Dual Chop phá Focus Sash của Haxorus!' },
-      { move: 'Drill Run / Iron Head / Signal Beam / Bounce', cost: 4, note: 'Iron Head cho Excadrill; Signal Beam cho Ampharos / Magnezone / Jolteon!' }
+      { move: 'Ice Punch', moveType: 'ice', cost: 10, note: 'CỰC NGON! Phủ hệ Băng cho Lucario, Azumarill, Scrafty, Metagross, Electabuzz!' },
+      { move: 'Fire Punch / ThunderPunch', moveType: 'fire', altTypes: ['fire','electric'], cost: 10, note: 'Đòn vật lý phủ Lửa/Điện chuẩn 75 BP cho hệ Đấu sĩ / Rồng.' },
+      { move: 'Low Kick / Gunk Shot', moveType: 'fighting', altTypes: ['fighting','poison'], cost: 8, note: 'Low Kick đánh nặng ký (Aggron, Lapras, Tyranitar) tới 120 BP.' },
+      { move: 'Seed Bomb / Dual Chop', moveType: 'grass', altTypes: ['grass','dragon'], cost: 6, note: 'Dual Chop phá Focus Sash của Haxorus!' },
+      { move: 'Drill Run / Iron Head / Signal Beam / Bounce', moveType: 'ground', altTypes: ['ground','steel','bug','flying'], cost: 4, note: 'Iron Head cho Excadrill; Signal Beam cho Ampharos / Magnezone / Jolteon!' }
     ]
   },
   {
@@ -119,9 +120,9 @@ window.W2_MOVE_TUTORS = [
     stage: 7,
     where: 'Ngôi nhà góc trên bên trái thị trấn',
     highlights: [
-      { move: 'Superpower / Dragon Pulse / Dark Pulse', cost: 10, note: 'Dark Pulse cho Zoroark/Hydreigon; Superpower cho Azumarill/Braviary.' },
-      { move: 'Aqua Tail / Earth Power / Zen Headbutt / Foul Play', cost: 8, note: 'Aqua Tail cho Serperior; Foul Play cho Umbreon!' },
-      { move: 'Hyper Voice / Icy Wind / Iron Tail', cost: 6, note: 'Icy Wind giảm tốc địch.' }
+      { move: 'Superpower / Dragon Pulse / Dark Pulse', moveType: 'dark', altTypes: ['fighting','dragon','dark'], cost: 10, note: 'Dark Pulse cho Zoroark/Hydreigon; Superpower cho Azumarill/Braviary.' },
+      { move: 'Aqua Tail / Earth Power / Zen Headbutt / Foul Play', moveType: 'water', altTypes: ['water','ground','psychic','dark'], cost: 8, note: 'Aqua Tail cho Serperior; Earth Power cho Flygon/Camerupt; Foul Play cho Umbreon!' },
+      { move: 'Hyper Voice / Icy Wind / Iron Tail', moveType: 'ice', altTypes: ['normal','ice','steel'], cost: 6, note: 'Icy Wind giảm tốc địch.' }
     ]
   },
   {
@@ -131,20 +132,53 @@ window.W2_MOVE_TUTORS = [
     stage: 8,
     where: 'Ngôi nhà ngoài cùng bên phải thành phố',
     highlights: [
-      { move: 'Giga Drain / Drain Punch / Heat Wave / Tailwind', cost: 10, note: 'Giga Drain cho Volcarona/Eelektross; Drain Punch cho Scrafty/Mienshao!' },
-      { move: 'Roost / Synthesis', cost: 6, note: 'Hồi 50% HP cực tốt cho Crobat, Sigilyph, Skarmory, Volcarona.' },
-      { move: 'Heal Bell / Knock Off', cost: 4, note: 'Chữa trạng thái cả đội.' }
+      { move: 'Giga Drain / Drain Punch / Heat Wave', moveType: 'grass', altTypes: ['grass','fighting','fire'], cost: 10, note: 'Giga Drain cho Volcarona/Eelektross; Drain Punch cho Scrafty/Mienshao!' },
+      { move: 'Roost / Synthesis', moveType: 'flying', altTypes: [], cost: 6, note: 'Hồi 50% HP cực tốt cho Crobat, Sigilyph, Skarmory, Volcarona.' },
+      { move: 'Heal Bell / Knock Off', moveType: 'dark', altTypes: ['dark'], cost: 4, note: 'Chữa trạng thái cả đội / đánh rơi item địch.' }
     ]
   },
   {
     city: 'Nacrene City (Post-game)',
     shard: 'Green Shard (Mảnh Xanh Lá)',
     shardColor: '#22c55e',
-    stage: 9,
+    stage: 10,
     where: 'Ngôi nhà phía đông thành phố (mở sau League)',
     highlights: [
-      { move: 'Outrage / Stealth Rock / Trick', cost: 10, note: 'Outrage cho Haxorus / Flygon / Krookodile.' },
-      { move: 'Endeavor / Sleep Talk / Skill Swap', cost: 12, note: 'Chủ yếu dùng cho PWT / Battle Subway.' }
+      { move: 'Outrage / Stealth Rock / Trick', moveType: 'dragon', altTypes: ['dragon'], cost: 10, note: 'Outrage 120 BP cho Haxorus / Flygon / Krookodile.' },
+      { move: 'Endeavor / Sleep Talk / Skill Swap', moveType: 'normal', altTypes: [], cost: 12, note: 'Chủ yếu dùng cho PWT / Battle Subway.' }
     ]
   }
+];
+
+// Core TMs & HMs in Pokémon White 2 (Stages 1..9 = Main Story, Stage 10 = Post-game)
+window.W2_TMS_GUIDE = [
+  { code: 'TM83', move: 'Work Up', type: 'normal', cat: 'Hỗ trợ', power: '—', stage: 1, where: 'Thắng Gym 1 Cheren (Aspertia City).', bestFor: 'Buff +1 Atk & SpA đầu game.' },
+  { code: 'TM27', move: 'Return', type: 'normal', cat: 'Vật lý', power: '102', stage: 1, where: 'Bianca tặng ở Aspertia City (sau Gym 1).', bestFor: 'Mọi Pokémon Friendship cao (Stoutland, Braviary, Lucario, Cinccino)!' },
+  { code: 'HM04', move: 'Strength', type: 'normal', cat: 'Vật lý', power: '80', stage: 3, where: 'Rival Hugh tặng trong Castelia Sewers.', bestFor: 'Đòn hệ Thường ổn định 80 BP + đẩy đá mở đường.' },
+  { code: 'TM28', move: 'Dig', type: 'ground', cat: 'Vật lý', power: '80', stage: 4, where: 'Nhặt ngay trên Route 4 (bãi cát gần nhà).', bestFor: 'Chiêu hệ Đất chủ lực sớm (Sandile, Lucario, Growlithe, Stoutland) — khắc Gym 4 Elesa!' },
+  { code: 'TM39', move: 'Rock Tomb', type: 'rock', cat: 'Vật lý', power: '50', stage: 4, where: 'Nhặt trong Desert Resort.', bestFor: 'Giảm tốc địch + đập Emolga của Elesa!' },
+  { code: 'TM72', move: 'Volt Switch', type: 'electric', cat: 'Đặc biệt', power: '70', stage: 4, where: 'Thắng Gym 4 Elesa (Nimbasa City).', bestFor: 'Đánh rồi rút về cho Magnezone, Jolteon, Galvantula, Ampharos.' },
+  { code: 'HM02', move: 'Fly', type: 'flying', cat: 'Vật lý', power: '90', stage: 4, where: 'Bianca tặng ngay trên Route 5.', bestFor: 'Bay nhanh khắp Unova + 90 BP cho Braviary, Sigilyph, Crobat, Flygon, Golurk.' },
+  { code: 'TM78', move: 'Bulldoze', type: 'ground', cat: 'Vật lý', power: '60', stage: 5, where: 'Thắng Gym 5 Clay (Driftveil City).', bestFor: 'Hạ tốc độ địch, phủ Đất ổn định trước khi có Earthquake.' },
+  { code: 'TM31', move: 'Brick Break', type: 'fighting', cat: 'Vật lý', power: '75', stage: 5, where: 'Đổi 12 BP tại PWT (Driftveil) hoặc Battle Subway.', bestFor: 'Phá Reflect/Light Screen + phủ Đấu sĩ cho Emboar, Darmanitan, Krookodile, Weavile.' },
+  { code: 'TM75', move: 'Swords Dance', type: 'normal', cat: 'Hỗ trợ', power: '—', stage: 5, where: 'Đổi 18 BP tại PWT (Driftveil) hoặc Battle Subway.', bestFor: 'Tăng +2 Attack — biến Excadrill, Lucario, Haxorus, Leavanny thành quái vật!' },
+  { code: 'HM03', move: 'Surf', type: 'water', cat: 'Đặc biệt', power: '95', stage: 5, where: 'Bianca tặng trên Route 6 (trước cửa Chargestone Cave).', bestFor: 'Chiêu Nước mạnh nhất 95 BP (100% chính xác) cho Samurott, Starmie, Vaporeon, Lapras!' },
+  { code: 'TM53', move: 'Energy Ball', type: 'grass', cat: 'Đặc biệt', power: '80', stage: 6, where: 'Aspertia City (bên phải nhà bạn — cần HM03 Surf/Cut quay lại nhặt!).', bestFor: 'Phủ Cỏ cực ngon cho Chandelure, Galvantula, Reuniclus, Roserade!' },
+  { code: 'TM80', move: 'Rock Slide', type: 'rock', cat: 'Vật lý', power: '75', stage: 6, where: 'Mistralton Cave tầng 3F góc đông bắc (cần Surf).', bestFor: '30% Flinch + khắc Gym 6 Skyla (Excadrill, Krookodile, Darmanitan, Haxorus)!' },
+  { code: 'TM62', move: 'Acrobatics', type: 'flying', cat: 'Vật lý', power: '55/110', stage: 6, where: 'Thắng Gym 6 Skyla (Mistralton City).', bestFor: 'Không cầm item → 110 BP! Cực khủng cho Crobat, Archeops, Mienshao.' },
+  { code: 'TM65', move: 'Shadow Claw', type: 'ghost', cat: 'Vật lý', power: '70', stage: 6, where: 'Celestial Tower tầng 4F (Route 7).', bestFor: 'Phủ Ma vật lý cho Leavanny, Lucario, Excadrill, Zangoose.' },
+  { code: 'TM30', move: 'Shadow Ball', type: 'ghost', cat: 'Đặc biệt', power: '80', stage: 7, where: 'Nhặt trong Reversal Mountain.', bestFor: 'Bắt buộc cho Chandelure, Espeon, Sigilyph, Jolteon, Reuniclus, Jellicent!' },
+  { code: 'TM29', move: 'Psychic', type: 'psychic', cat: 'Đặc biệt', power: '90', stage: 7, where: 'Route 13 (dùng Surf tới bãi bờ gần Fisherman Vince).', bestFor: 'Chiêu Tâm linh 90 BP cho Sigilyph, Espeon, Starmie, Reuniclus, Chandelure!' },
+  { code: 'TM55', move: 'Scald', type: 'water', cat: 'Đặc biệt', power: '80', stage: 8, where: 'Thắng Gym 8 Marlon (Humilau City).', bestFor: '80 BP + 30% gây Bỏng (giảm nửa Attack địch!) cho Vaporeon, Jellicent, Starmie.' },
+  { code: 'TM81', move: 'X-Scissor', type: 'bug', cat: 'Vật lý', power: '80', stage: 8, where: 'Nhặt trên Route 22 (đường sang Giant Chasm).', bestFor: 'Phủ Bọ 80 BP cho Haxorus, Terrakion, Excadrill, Crobat, Leavanny.' },
+  { code: 'TM13', move: 'Ice Beam', type: 'ice', cat: 'Đặc biệt', power: '95', stage: 9, where: 'Giant Chasm (tầng hang 1F, góc đông bắc).', bestFor: 'VŨ KHÍ DIỆT CHAMPION IRIS! Dạy cho Samurott, Starmie, Vaporeon, Lapras, Sigilyph!' },
+  { code: 'TM03', move: 'Psyshock', type: 'psychic', cat: 'Đặc biệt', power: '80', stage: 9, where: 'Giant Chasm (khu rừng trung tâm).', bestFor: 'Đánh vào Def vật lý của địch — trị các con SpD cao (Espeon, Reuniclus, Starmie).' },
+  { code: 'TM35', move: 'Flamethrower', type: 'fire', cat: 'Đặc biệt', power: '95', stage: 9, where: 'Route 23 (dùng Surf + Strength giải đố lên gờ đá).', bestFor: '95 BP 100% chính xác cho Chandelure, Arcanine, Volcarona, Zoroark, Eelektross!' },
+  { code: 'TM24', move: 'Thunderbolt', type: 'electric', cat: 'Đặc biệt', power: '95', stage: 9, where: 'Rival Hugh tặng ở cuối Victory Road (trước cửa League!).', bestFor: '95 BP 100% chính xác cho Magnezone, Jolteon, Starmie, Ampharos, Electabuzz!' },
+  { code: 'TM93', move: 'Wild Charge', type: 'electric', cat: 'Vật lý', power: '90', stage: 9, where: 'Nhặt trong Victory Road.', bestFor: 'Phủ Điện vật lý cho Arcanine, Emboar, Electivire, Zebstrika.' },
+  { code: 'HM05', move: 'Waterfall', type: 'water', cat: 'Vật lý', power: '80', stage: 9, where: 'N tặng trong Victory Road.', bestFor: '80 BP + 20% Flinch cho Samurott, Azumarill (Huge Power), Floatzel!' },
+  { code: 'TM26', move: 'Earthquake', type: 'ground', cat: 'Vật lý', power: '100', stage: 10, where: 'Route 15 (Post-game — qua các bậc đá phía đông nam).', bestFor: 'Đòn Đất số 1 game 100 BP (trước League dùng Dig/Bulldoze/Drill Run hoặc học tự nhiên ở Excadrill Lv 36 / Flygon / Krookodile!).' },
+  { code: 'TM02', move: 'Dragon Claw', type: 'dragon', cat: 'Vật lý', power: '80', stage: 10, where: 'Dragonspiral Tower tầng 5F (Post-game).', bestFor: 'Đòn Rồng ổn định cho Haxorus, Flygon, Krookodile, Charizard.' },
+  { code: 'TM36', move: 'Sludge Bomb', type: 'poison', cat: 'Đặc biệt', power: '90', stage: 10, where: 'Route 8 (Post-game).', bestFor: 'STAB Độc mạnh nhất cho Roserade, Weezing, Gengar.' },
+  { code: 'TM04', move: 'Calm Mind', type: 'psychic', cat: 'Hỗ trợ', power: '—', stage: 10, where: 'Mua tại Poké Mart Striaton City (80,000₽ — Post-game).', bestFor: 'Tăng +1 SpA & SpD cho Reuniclus, Espeon, Chandelure, Sigilyph.' }
 ];

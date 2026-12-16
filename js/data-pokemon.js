@@ -170,7 +170,32 @@ window.W2_POKEMON_LIST = [
   { id: 606, name: 'Beheeyem', types: ['psychic'], stats: [75,75,75,125,95,40], abilities: ['Telepathy','Synchronize'], evo: 'Từ Elgyem (Lv 42)', build: 'Psychic, Thunderbolt, Shadow Ball, Recover / Calm Mind' },
   { id: 537, name: 'Seismitoad', types: ['water','ground'], stats: [105,85,75,85,75,74], abilities: ['Swift Swim','Poison Touch'], evo: 'Từ Palpitoad (Lv 36)', build: 'Surf / Muddy Water, Earthquake / Earth Power, Sludge Wave, Drain Punch' },
   { id: 454, name: 'Toxicroak', types: ['poison','fighting'], stats: [83,106,65,86,65,85], abilities: ['Anticipation','Dry Skin'], evo: 'Từ Croagunk (Lv 37)', build: 'Drain Punch, Poison Jab, Sucker Punch, Ice Punch / Swords Dance' },
-  { id: 646, name: 'Kyurem', types: ['dragon','ice'], stats: [125,130,90,130,90,95], abilities: ['Pressure'], evo: 'Post-game Giant Chasm (hợp thể với Reshiram bằng DNA Splicers → White Kyurem!)', build: 'Ice Beam / Ice Burn, Dragon Pulse, Earth Power, Focus Blast' }
+  { id: 646, name: 'Kyurem', types: ['dragon','ice'], stats: [125,130,90,130,90,95], abilities: ['Pressure'], evo: 'Post-game Giant Chasm (hợp thể với Reshiram bằng DNA Splicers → White Kyurem!)', build: 'Ice Beam / Ice Burn, Dragon Pulse, Earth Power, Focus Blast' },
+
+  // Challenge Mode, Rival, Admins & Post-game Boss Pokemon
+  { id: 88,  name: 'Grimer', types: ['poison'], stats: [80,80,50,40,50,25], abilities: ['Stench','Sticky Hold'], evo: 'Lv 38 → Muk', build: 'Poison Jab, Shadow Sneak, Minimize, Curse' },
+  { id: 616, name: 'Shelmet', types: ['bug'], stats: [50,40,85,40,65,25], abilities: ['Hydration','Shell Armor'], evo: 'Trade với Karrablast → Accelgor', build: 'Struggle Bug, Acid, Yawn, Recover' },
+  { id: 588, name: 'Karrablast', types: ['bug'], stats: [50,75,45,40,45,60], abilities: ['Swarm','Shed Skin'], evo: 'Trade với Shelmet → Escavalier', build: 'Megahorn, X-Scissor, Aerial Ace' },
+  { id: 95,  name: 'Onix', types: ['rock','ground'], stats: [35,45,160,30,45,70], abilities: ['Rock Head','Sturdy'], evo: 'Trade cầm Metal Coat → Steelix', build: 'Rock Slide, Bulldoze, Stealth Rock' },
+  { id: 226, name: 'Mantine', types: ['water','flying'], stats: [65,40,70,80,140,70], abilities: ['Swift Swim','Water Absorb'], evo: 'Từ Mantyke (có Remoraid trong team)', build: 'Scald, Air Slash, Ice Beam, Roost' },
+  { id: 429, name: 'Mismagius', types: ['ghost'], stats: [60,60,60,105,105,105], abilities: ['Levitate'], evo: 'Từ Misdreavus + Dusk Stone', build: 'Shadow Ball, Thunderbolt, Psychic, Calm Mind' },
+  { id: 65,  name: 'Alakazam', types: ['psychic'], stats: [55,50,45,135,85,120], abilities: ['Synchronize','Inner Focus'], evo: 'Từ Kadabra (Trade)', build: 'Psychic, Focus Blast, Shadow Ball, Energy Ball' },
+  { id: 615, name: 'Cryogonal', types: ['ice'], stats: [70,50,30,95,135,105], abilities: ['Levitate'], evo: 'Không tiến hóa (Def vật lý 30 cực mỏng!)', build: 'Ice Beam, Flash Cannon, Recover, Rapid Spin' },
+  { id: 359, name: 'Absol', types: ['dark'], stats: [65,130,60,75,60,75], abilities: ['Pressure','Super Luck'], evo: 'Không tiến hóa', build: 'Night Slash, Sucker Punch, Psycho Cut, Superpower' },
+  { id: 624, name: 'Pawniard', types: ['dark','steel'], stats: [45,85,70,40,40,60], abilities: ['Defiant','Inner Focus'], evo: 'Lv 52 → Bisharp (Route 9)', build: 'Night Slash, Iron Head, Brick Break' },
+  { id: 626, name: 'Bouffalant', types: ['normal'], stats: [95,110,95,40,95,55], abilities: ['Reckless','Sap Sipper'], evo: 'Không tiến hóa (Route 23)', build: 'Head Charge, Earthquake, Wild Charge, Megahorn' },
+  { id: 516, name: 'Simipour', types: ['water'], stats: [75,98,63,98,63,101], abilities: ['Gluttony'], evo: 'Từ Panpour + Water Stone', build: 'Scald, Ice Beam, Crunch, Acrobatics' },
+  { id: 514, name: 'Simisear', types: ['fire'], stats: [75,98,63,98,63,101], abilities: ['Gluttony'], evo: 'Từ Pansear + Fire Stone', build: 'Flamethrower, Crunch, Acrobatics, Focus Blast' },
+  { id: 512, name: 'Simisage', types: ['grass'], stats: [75,98,63,98,63,101], abilities: ['Gluttony'], evo: 'Từ Pansage + Leaf Stone', build: 'Seed Bomb, Crunch, Acrobatics, Brick Break' },
+  { id: 442, name: 'Spiritomb', types: ['ghost','dark'], stats: [50,92,108,92,108,35], abilities: ['Pressure'], evo: 'Không tiến hóa (Gen 5: KHÔNG CÓ ĐIỂM YẾU vì chưa có hệ Tiên!)', build: 'Shadow Ball, Dark Pulse, Psychic, Sucker Punch' },
+  { id: 350, name: 'Milotic', types: ['water'], stats: [95,60,79,100,125,81], abilities: ['Marvel Scale'], evo: 'Từ Feebas (Trade cầm Prism Scale)', build: 'Surf, Ice Beam, Dragon Pulse, Recover' },
+  { id: 468, name: 'Togekiss', types: ['normal','flying'], stats: [85,50,95,120,115,80], abilities: ['Hustle','Serene Grace'], evo: 'Gen 5: Hệ Thường/Bay (chưa có Tiên!)', build: 'Air Slash (60% flinch với Serene Grace!), Aura Sphere, Roost' },
+  { id: 471, name: 'Glaceon', types: ['ice'], stats: [65,60,110,130,95,65], abilities: ['Snow Cloak'], evo: 'Eevee lên cấp cạnh Ice Rock (Twist Mountain)', build: 'Ice Beam, Shadow Ball, Water Pulse, Signal Beam' },
+  { id: 445, name: 'Garchomp', types: ['dragon','ground'], stats: [108,130,95,80,85,102], abilities: ['Sand Veil'], evo: 'Từ Gabite Lv 48 (Sợ Băng 4x!)', build: 'Earthquake, Dragon Rush / Outrage, Brick Break, Stone Edge' },
+  { id: 617, name: 'Accelgor', types: ['bug'], stats: [80,70,40,100,60,145], abilities: ['Hydration','Sticky Hold'], evo: 'Từ Shelmet (Tốc độ 145 siêu nhanh!)', build: 'Bug Buzz, Focus Blast, Giga Drain, Recover' },
+  { id: 589, name: 'Escavalier', types: ['bug','steel'], stats: [70,135,105,60,105,20], abilities: ['Swarm','Shell Armor'], evo: 'Từ Karrablast (Chỉ sợ Lửa 4x!)', build: 'Megahorn, Iron Head, Swords Dance, Reversal' },
+  { id: 643, name: 'Reshiram', types: ['dragon','fire'], stats: [100,120,100,150,120,90], abilities: ['Turboblaze'], evo: 'Huyền thoại White 2 (Post-game Dragonspiral Tower!)', build: 'Blue Flare / Fusion Flare, Dragon Pulse, Earth Power, Psychic' },
+  { id: 644, name: 'Zekrom', types: ['dragon','electric'], stats: [100,150,120,120,100,90], abilities: ['Teravolt'], evo: 'Huyền thoại Black 2', build: 'Bolt Strike / Fusion Bolt, Dragon Claw, Crunch, Hone Claws' }
 ];
 
 // Gen 5 type restoration map for Pokemon that gained/changed to Fairy in Gen 6+

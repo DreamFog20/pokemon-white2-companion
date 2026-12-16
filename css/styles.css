@@ -1327,3 +1327,200 @@ body.compact-mode .nav-bar {
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================================
+   V2 Tactical Extensions: Battle Plan Matrix, Speed Check, Gap Advisor,
+   Type Table Crosshair, Autocomplete Keyboard Focus, Nuzlocke & PC Box
+   ============================================================================ */
+
+/* Autocomplete Keyboard Active Option */
+.autocomplete-item.active-opt {
+  background: var(--accent-soft);
+  outline: 1px solid var(--accent-border);
+}
+
+/* 2-Step Inline Confirm Button */
+.btn-confirm-arm {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff !important;
+}
+
+/* Speed Check Chips */
+.speed-chip {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.speed-chip.faster { background: var(--good-soft); color: var(--good-ink); border: 1px solid var(--good-border); }
+.speed-chip.tie    { background: var(--warn-soft); color: var(--warn-ink); border: 1px solid var(--warn-border); }
+.speed-chip.slower { background: var(--danger-soft); color: var(--danger-ink); border: 1px solid var(--danger-border); }
+
+/* Challenge Mode Accent Switch */
+.mode-btn.challenge-active {
+  background: #b91c1c;
+  color: #ffffff;
+}
+
+/* Boss Battle Plan Matrix (Team x Boss) */
+.plan-panel {
+  margin-bottom: var(--sp-4);
+}
+
+.plan-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--sp-3);
+}
+
+.plan-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 540px;
+  font-size: 12px;
+}
+
+.plan-table th, .plan-table td {
+  border: 1px solid var(--border-subtle);
+  padding: 7px 8px;
+  text-align: center;
+}
+
+.plan-table th {
+  background: var(--bg-well);
+  font-weight: 700;
+}
+
+.plan-row-head {
+  text-align: left !important;
+  white-space: nowrap;
+  background: var(--bg-well);
+}
+
+.plan-cell {
+  cursor: pointer;
+  transition: filter var(--dur-fast) var(--ease-out);
+}
+.plan-cell:hover { filter: brightness(1.18); }
+.plan-cell.great  { background: var(--great-soft); color: var(--great-ink); font-weight: 700; }
+.plan-cell.good   { background: var(--good-soft); color: var(--good-ink); font-weight: 700; }
+.plan-cell.warn   { background: var(--warn-soft); color: var(--warn-ink); font-weight: 700; }
+.plan-cell.danger { background: var(--danger-soft); color: var(--danger-ink); font-weight: 700; }
+.plan-cell.neutral { background: var(--bg-well); color: var(--ink-secondary); }
+.plan-cell.assigned { box-shadow: inset 0 0 0 2px var(--accent); }
+
+.assign-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.assign-card {
+  background: var(--bg-well);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Smart Team Gap Advisor */
+.advisor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.advisor-item {
+  background: var(--bg-well);
+  border: 1px solid var(--border-subtle);
+  border-left: 3.5px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  font-size: 12.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.advisor-item.hole { border-left-color: var(--danger); }
+
+/* PC Box Grid */
+.pcbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 9px;
+}
+
+.pcbox-card {
+  background: var(--bg-well);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+}
+
+/* Type Table Crosshair Highlight */
+.type-table th.hl-col,
+.type-table td.hl-col,
+.type-table tr.hl-row td,
+.type-table tr.hl-row th {
+  box-shadow: inset 0 0 0 999px rgba(56, 189, 248, 0.12);
+}
+
+.type-table td.hl-cross {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 999px rgba(56, 189, 248, 0.28);
+}
+
+.type-table td[data-row] { cursor: crosshair; }
+
+/* Nuzlocke States & Egg Card */
+.team-card.fainted {
+  opacity: 0.62;
+  filter: grayscale(0.75);
+  border-color: var(--danger-border);
+}
+
+.team-card.is-egg {
+  border-style: dashed;
+  border-color: var(--gold-border);
+}
+
+.encounter-card.nuz-locked {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.nuz-toggle-btn.active {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger-ink);
+}
+
+/* Real Stats Mini Row on Team Card */
+.real-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+}
+.real-stats-row span {
+  background: var(--bg-well);
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  padding: 1px 6px;
+}
