@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unova Tactical Dex — Pokémon White 2 Companion</title>
+  <link rel="icon" type="image/x-icon" href="assets/unova-dex.ico" />
+  <link rel="icon" type="image/png" href="assets/unova-dex.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <a href="#appRoot" class="skip-link">Bỏ qua điều hướng, tới nội dung chính</a>
+
+  <div id="dropOverlay" class="drop-overlay" aria-hidden="true">
+    <div class="drop-overlay-card">
+      <div class="drop-overlay-icon" id="dropOverlayIcon"></div>
+      <div class="drop-overlay-title">Thả file save Pokémon White 2 (.sav) vào đây</div>
+      <div class="drop-overlay-sub">Tự động giải mã đội hình, Ability, chiêu thức, Friendship &amp; số Huy hiệu (chỉ đọc)</div>
+    </div>
+  </div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/>
+            <circle cx="12" cy="12" r="3"/>
+            <line x1="3" y1="12" x2="9" y2="12"/>
+            <line x1="15" y1="12" x2="21" y2="12"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Unova Tactical Dex</h1>
+          <div class="brand-sub">Pokémon White 2 • Gen 5 Battle &amp; Route Intelligence</div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="stage-box">
+          <label for="globalStageSelect">Tiến độ</label>
+          <select id="globalStageSelect" class="stage-select" aria-label="Chọn tiến độ Gym hiện tại"></select>
+        </div>
+
+        <button id="btnImportSav" class="icon-btn icon-btn-accent" title="Đọc trực tiếp team &amp; huy hiệu từ file .sav (DSi / DeSmuME / melonDS)">
+          <span class="btn-ico" data-static-ico="gamepad"></span>
+          <span>Đọc .sav</span>
+        </button>
+        <input id="savFileInput" type="file" accept=".sav,.dsv" style="display:none" />
+
+        <button id="btnCompactMode" class="icon-btn" aria-pressed="false" title="Thu gọn thành cột dọc đặt cạnh giả lập DeSmuME / melonDS">
+          <span class="btn-ico" data-static-ico="panelRight"></span>
+          <span class="btn-label-hide-xs">Cột hẹp</span>
+        </button>
+
+        <button id="btnThemeToggle" class="icon-btn" aria-label="Chuyển giao diện Sáng hoặc Tối" title="Chuyển giao diện Sáng / Tối">
+          <span class="btn-ico" id="themeIcoSlot"></span>
+          <span id="themeTextSlot" class="btn-label-hide-xs">Sáng</span>
+        </button>
+
+        <button id="btnExport" class="icon-btn" aria-label="Sao lưu dữ liệu ra file JSON" title="Sao lưu Team &amp; tiến độ ra file JSON">
+          <span class="btn-ico" data-static-ico="download"></span>
+          <span class="btn-label-hide-sm">Lưu JSON</span>
+        </button>
+
+        <button id="btnImport" class="icon-btn" aria-label="Nạp lại dữ liệu từ file JSON" title="Khôi phục từ file JSON đã lưu">
+          <span class="btn-ico" data-static-ico="upload"></span>
+          <span class="btn-label-hide-sm">Nạp JSON</span>
+        </button>
+        <input id="importFileInput" type="file" accept=".json" style="display:none" />
+      </div>
+    </div>
+  </header>
+
+  <nav class="nav-bar" aria-label="Điều hướng chính">
+    <div class="nav-inner" id="mainNav" role="tablist">
+      <button class="nav-tab active" role="tab" aria-selected="true" data-tab="battle">
+        <span class="btn-ico" data-static-ico="swords"></span>
+        <span>Soi Trận &amp; Gym</span>
+        <kbd class="kbd-hint">1</kbd>
+      </button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="team">
+        <span class="btn-ico" data-static-ico="users"></span>
+        <span>Team Của Tôi</span>
+        <span id="teamCountBadge" class="nav-badge mono">0/6</span>
+        <kbd class="kbd-hint">2</kbd>
+      </button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="routes">
+        <span class="btn-ico" data-static-ico="compass"></span>
+        <span>Tìm Pokémon (W2)</span>
+        <kbd class="kbd-hint">3</kbd>
+      </button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="guides">
+        <span class="btn-ico" data-static-ico="book"></span>
+        <span>Bảng Hệ, Đá &amp; Tutor</span>
+        <kbd class="kbd-hint">4</kbd>
+      </button>
+    </div>
+  </nav>
+
+  <main class="app-main" id="appRoot" tabindex="-1"></main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Classic script tags: double-clicking index.html works offline with zero CORS issues -->
+  <script src="js/icons.js"></script>
+  <script src="js/data-types.js"></script>
+  <script src="js/data-pokemon.js"></script>
+  <script src="js/data-bosses.js"></script>
+  <script src="js/data-world.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/sav-parser.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

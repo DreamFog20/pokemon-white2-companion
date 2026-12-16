@@ -1,0 +1,13 @@
+# Local standalone Edge app profile & Windows shortcuts
+.app-profile/
+*.lnk
+
+# User save files & personal backups
+*.sav
+*.dsv
+pokemon-white2-save-*.json
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
