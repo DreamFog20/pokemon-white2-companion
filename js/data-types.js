@@ -164,15 +164,25 @@ window.W2TypeCalc = {
    */
   getEffectiveness(atkType, defTypes, abilityName, opts = {}) {
     let mult = 1;
+    const atkAb = (opts.atkAbility || '').toLowerCase();
+    const isScrappy = atkAb.includes('scrappy');
+    const isTintedLens = atkAb.includes('tinted lens');
+    let scrappyApplied = false;
+
     for (const dt of (defTypes || [])) {
       if (!dt || !window.W2_TYPE_META[dt]) continue;
-      mult *= this.getSingleMult(atkType, dt);
+      let single = this.getSingleMult(atkType, dt);
+      if (isScrappy && dt === 'ghost' && (atkType === 'normal' || atkType === 'fighting') && single === 0) {
+        single = 1;
+        scrappyApplied = true;
+      }
+      mult *= single;
     }
 
     const defItem = (opts.defItem || '').toLowerCase();
     const pierced = this.isAbilityPiercing(opts.atkAbility);
     const ab = (abilityName || '').toLowerCase();
-    let abilityNote = null;
+    let abilityNote = scrappyApplied ? 'Scrappy (xuyên Ma)' : null;
 
     // Held Item effects (Items are NOT pierced by Mold Breaker!)
     if (defItem.includes('air balloon') && atkType === 'ground') {
@@ -213,7 +223,38 @@ window.W2TypeCalc = {
       applyOrPierce(Number((mult * 0.75).toFixed(2)), ab.includes('solid rock') ? 'Solid Rock (-25%)' : 'Filter (-25%)');
     }
 
+    if (isTintedLens && mult > 0 && mult < 1) {
+      mult = Number((mult * 2).toFixed(2));
+      abilityNote = abilityNote ? `${abilityNote} + Tinted Lens` : 'Tinted Lens (x2 kháng)';
+    }
+
     return { mult, abilityNote };
+  },
+
+  /**
+   * Returns actual attacking move types for a team Pokemon:
+   * - If real moves were imported from .sav (playerMon.moves has entries), use ONLY real attacking
+   *   move types + manually toggled coverage moves (do NOT assume unlearned STAB moves!).
+   * - Otherwise (manual entry without .sav moves), assume STAB types + toggled coverage moves.
+   */
+  getActualAttackTypes(playerMon) {
+    const hasRealMoves = Array.isArray(playerMon.moves) && playerMon.moves.length > 0;
+    if (hasRealMoves) {
+      const realTypes = new Set();
+      for (const mv of playerMon.moves) {
+        if (mv && mv.category !== 'stat' && mv.type && window.W2_TYPE_META[mv.type]) {
+          realTypes.add(mv.type);
+        }
+      }
+      for (const extra of (playerMon.moveTypes || [])) {
+        if (window.W2_TYPE_META[extra]) realTypes.add(extra);
+      }
+      return { types: [...realTypes], fromRealMoves: true };
+    }
+    return {
+      types: [...new Set([...(playerMon.types || []), ...(playerMon.moveTypes || [])])].filter(t => window.W2_TYPE_META[t]),
+      fromRealMoves: false
+    };
   },
 
   /**
@@ -289,9 +330,10 @@ window.W2TypeCalc = {
     const pBase = pDex ? pDex.stats : null;
     const eBase = enemyMon.stats || (eDex ? eDex.stats : null);
 
-    // 1. Offensive effectiveness WITH STAB (1.5x) & Mold Breaker & Air Balloon
+    // 1. Offensive effectiveness WITH real .sav move check, STAB (1.5x), Scrappy, Tinted Lens, Mold Breaker & Air Balloon
     const stabSet = new Set(playerMon.types || []);
-    const attackTypes = new Set([...stabSet, ...(playerMon.moveTypes || [])]);
+    const atkInfo = this.getActualAttackTypes(playerMon);
+    const attackTypes = atkInfo.types;
 
     let bestEffectivePower = 0;
     let bestMult = 0;
@@ -362,30 +404,41 @@ window.W2TypeCalc = {
       speedStatus = speedDiff > 5 ? 'faster' : (speedDiff < -5 ? 'slower' : 'tie');
     }
 
-    // 4. Physical vs Special Matchup Modifier
+    // 4. Physical vs Special Matchup Modifier (including Huge Power / Pure Power x2 Attack!)
     let physSpecBonus = 0;
     let physSpecNote = null;
+    const pAbLow = (playerMon.ability || '').toLowerCase();
+    const eAbLow = (enemyMon.ability || '').toLowerCase();
+    const pHugePower = pAbLow.includes('huge power') || pAbLow.includes('pure power');
+    const eHugePower = eAbLow.includes('huge power') || eAbLow.includes('pure power');
+
     if (pBase && eBase) {
-      const pAtk = playerMon.realStats ? playerMon.realStats[1] : pBase[1];
+      const pAtk = (playerMon.realStats ? playerMon.realStats[1] : pBase[1]) * (pHugePower ? 2 : 1);
       const pSpA = playerMon.realStats ? playerMon.realStats[3] : pBase[3];
       const pDef = playerMon.realStats ? playerMon.realStats[2] : pBase[2];
       const pSpD = playerMon.realStats ? playerMon.realStats[4] : pBase[4];
+      const eAtk = eBase[1] * (eHugePower ? 2 : 1);
+
+      if (pHugePower) {
+        physSpecBonus += 8;
+        physSpecNote = 'Huge/Pure Power (x2 Attack)';
+      }
 
       // Attacking into enemy's weaker defense
       if (pAtk - pSpA >= 15 && eBase[2] + 20 < eBase[4]) {
         physSpecBonus += 6;
-        physSpecNote = 'Đánh đúng điểm yếu Def địch';
+        if (!physSpecNote) physSpecNote = 'Đánh đúng điểm yếu Def địch';
       } else if (pSpA - pAtk >= 15 && eBase[4] + 20 < eBase[2]) {
         physSpecBonus += 6;
-        physSpecNote = 'Đánh đúng điểm yếu SpD địch';
+        if (!physSpecNote) physSpecNote = 'Đánh đúng điểm yếu SpD địch';
       } else if (pAtk - pSpA >= 15 && eBase[2] >= 120 && eBase[4] <= 75) {
         physSpecBonus -= 8;
-        physSpecNote = 'Địch giáp Def cực dày';
+        if (!physSpecNote) physSpecNote = 'Địch giáp Def cực dày';
       }
 
       // Tanking enemy's primary offensive stat
-      if (eBase[1] - eBase[3] >= 20 && pDef >= pSpD + 15) physSpecBonus += 4;
-      if (eBase[3] - eBase[1] >= 20 && pSpD >= pDef + 15) physSpecBonus += 4;
+      if (eAtk - eBase[3] >= 20 && pDef >= pSpD + 15) physSpecBonus += 4;
+      if (eBase[3] - eAtk >= 20 && pSpD >= pDef + 15) physSpecBonus += 4;
     }
 
     // 5. Composite Tactical Score

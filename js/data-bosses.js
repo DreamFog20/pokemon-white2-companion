@@ -14,7 +14,7 @@ window.W2_STAGES = [
   { stage: 7,  short: 'Gym 7',     label: 'Trước Gym 7: Drayden (Dragon — Lv 48)', cap: 48 },
   { stage: 8,  short: 'Gym 8',     label: 'Trước Gym 8: Marlon (Water — Lv 51)', cap: 51 },
   { stage: 9,  short: 'League',    label: 'Giant Chasm & Pokémon League (Lv 50–59)', cap: 59 },
-  { stage: 10, short: 'Post-game', label: 'Post-game (Alder, N, Cynthia — Lv 60–78)', cap: 78 }
+  { stage: 10, short: 'Post-game', label: 'Post-game (Alder, Colress, N, Cynthia, Benga — Lv 60–80)', cap: 80 }
 ];
 
 window.W2_BOSSES = [
@@ -382,6 +382,29 @@ window.W2_BOSSES = [
       { id: 471, name: 'Glaceon', level: 76, types: ['ice'], ability: 'Snow Cloak', item: null, moves: ['Ice Beam', 'Water Pulse', 'Shadow Ball', 'Barrier'], moveTypes: ['ice', 'water', 'ghost'] },
       { id: 445, name: 'Garchomp', level: 78, types: ['dragon', 'ground'], ability: 'Sand Veil', item: null, moves: ['Dragon Rush', 'Earthquake', 'Brick Break', 'Giga Impact'], moveTypes: ['dragon', 'ground', 'fighting', 'normal'] }
     ]
+  },
+  {
+    id: 'post-colress', stage: 10, group: 'postgame', category: 'Post-game', name: 'Colress (Rematch)', city: 'Plasma Frigate (P2 Lab)',
+    specialty: 'steel', badge: 'Daily Rematch', reward: 'Luyện cấp cực ngon mỗi ngày', levelCap: 74, challengeLevelCap: 78,
+    strategy: 'Đội hình nâng cấp toàn diện! Rotom-Wash (Điện/Nước + Levitate) CHỈ sợ duy nhất hệ Cỏ và cầm Life Orb + Will-O-Wisp. Magneton cầm Eviolite, Klinklang cầm Air Balloon + Shift Gear — mang theo hệ Lửa, Đất, Đấu sĩ và 1 con hệ Cỏ!',
+    team: [
+      { id: 82,  name: 'Magneton', level: 72, types: ['electric', 'steel'], ability: 'Sturdy', item: 'Eviolite', moves: ['Volt Switch', 'Flash Cannon', 'Tri Attack', 'Thunder Wave'], moveTypes: ['electric', 'steel', 'normal'] },
+      { id: 462, name: 'Magnezone', level: 72, types: ['electric', 'steel'], ability: 'Sturdy', item: 'Wise Glasses', moves: ['Thunderbolt', 'Flash Cannon', 'Hyper Beam', 'Thunder Wave'], moveTypes: ['electric', 'steel', 'normal'] },
+      { id: 479, name: 'Rotom-Wash', level: 72, types: ['electric', 'water'], ability: 'Levitate', item: 'Life Orb', moves: ['Discharge', 'Hydro Pump', 'Will-O-Wisp', 'Substitute'], moveTypes: ['electric', 'water'] },
+      { id: 376, name: 'Metagross', level: 72, types: ['steel', 'psychic'], ability: 'Clear Body', item: 'Muscle Band', moves: ['Meteor Mash', 'Zen Headbutt', 'Rock Slide', 'Agility'], moveTypes: ['steel', 'psychic', 'rock'] },
+      { id: 606, name: 'Beheeyem', level: 72, types: ['psychic'], ability: 'Synchronize', item: 'Leftovers', moves: ['Psychic', 'Energy Ball', 'Calm Mind', 'Recover'], moveTypes: ['psychic', 'grass'] },
+      { id: 601, name: 'Klinklang', level: 74, types: ['steel'], ability: 'Plus', item: 'Air Balloon', moves: ['Gear Grind', 'Wild Charge', 'Giga Impact', 'Shift Gear'], moveTypes: ['steel', 'electric', 'normal'] }
+    ]
+  },
+  {
+    id: 'post-benga', stage: 10, group: 'postgame', category: 'White 2 Exclusive', name: 'Benga (Treehollow)', city: 'White Treehollow (Area 10)',
+    specialty: 'dragon', badge: 'Độc quyền White 2!', reward: 'Shiny Dratini Lv 1 (tại nhà Alder)!', levelCap: 80, challengeLevelCap: 85,
+    strategy: 'TRÙM ĐỘC QUYỀN WHITE 2 (Black 2 là Black Tower với Latios + Garchomp)! LƯU Ý: Trong White Treehollow KHÔNG dùng được đồ hồi máu trong túi (nhưng Held Item như Leftovers/Sitrus Berry vẫn hoạt động!). Dragonite sợ Băng 4x, Volcarona sợ Đá 4x, còn Latias cầm White Herb (xóa giảm SpA sau phát Draco Meteor đầu tiên!).',
+    team: [
+      { id: 380, name: 'Latias', level: 80, types: ['dragon', 'psychic'], ability: 'Levitate', item: 'White Herb', moves: ['Draco Meteor', 'Psychic', 'Icy Wind', 'Thunderbolt'], moveTypes: ['dragon', 'psychic', 'ice', 'electric'] },
+      { id: 149, name: 'Dragonite', level: 80, types: ['dragon', 'flying'], ability: 'Inner Focus', item: null, moves: ['Outrage', 'Focus Blast', 'Fire Blast', 'Dragon Dance'], moveTypes: ['dragon', 'fighting', 'fire'] },
+      { id: 637, name: 'Volcarona', level: 80, types: ['bug', 'fire'], ability: 'Flame Body', item: null, moves: ['Fire Blast', 'Bug Buzz', 'Psychic', 'Quiver Dance'], moveTypes: ['fire', 'bug', 'psychic'] }
+    ]
   }
 ];
 
@@ -401,11 +424,12 @@ window.W2BossDB = {
           team: boss.challengeTeam
         };
       }
+      const bump = boss.challengeLevelCap ? Math.max(1, boss.challengeLevelCap - boss.levelCap) : 4;
       return {
         ...boss,
         activeMode: 'challenge',
         levelCap: boss.challengeLevelCap || boss.levelCap + 4,
-        team: baseTeam.map(m => ({ ...m, level: Math.min(100, m.level + 4) }))
+        team: baseTeam.map(m => ({ ...m, level: Math.min(100, m.level + bump) }))
       };
     }
     return { ...boss, activeMode: 'normal', team: baseTeam };

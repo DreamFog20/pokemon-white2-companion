@@ -195,7 +195,10 @@ window.W2_POKEMON_LIST = [
   { id: 617, name: 'Accelgor', types: ['bug'], stats: [80,70,40,100,60,145], abilities: ['Hydration','Sticky Hold'], evo: 'Từ Shelmet (Tốc độ 145 siêu nhanh!)', build: 'Bug Buzz, Focus Blast, Giga Drain, Recover' },
   { id: 589, name: 'Escavalier', types: ['bug','steel'], stats: [70,135,105,60,105,20], abilities: ['Swarm','Shell Armor'], evo: 'Từ Karrablast (Chỉ sợ Lửa 4x!)', build: 'Megahorn, Iron Head, Swords Dance, Reversal' },
   { id: 643, name: 'Reshiram', types: ['dragon','fire'], stats: [100,120,100,150,120,90], abilities: ['Turboblaze'], evo: 'Huyền thoại White 2 (Post-game Dragonspiral Tower!)', build: 'Blue Flare / Fusion Flare, Dragon Pulse, Earth Power, Psychic' },
-  { id: 644, name: 'Zekrom', types: ['dragon','electric'], stats: [100,150,120,120,100,90], abilities: ['Teravolt'], evo: 'Huyền thoại Black 2', build: 'Bolt Strike / Fusion Bolt, Dragon Claw, Crunch, Hone Claws' }
+  { id: 644, name: 'Zekrom', types: ['dragon','electric'], stats: [100,150,120,120,100,90], abilities: ['Teravolt'], evo: 'Huyền thoại Black 2', build: 'Bolt Strike / Fusion Bolt, Dragon Claw, Crunch, Hone Claws' },
+  { id: 380, name: 'Latias', types: ['dragon','psychic'], stats: [80,80,90,110,130,110], abilities: ['Levitate'], evo: 'Huyền thoại độc quyền White 2 (Post-game Dreamyard Lv 68!)', build: 'Draco Meteor / Dragon Pulse, Psychic / Psyshock, Surf, Calm Mind / Recover' },
+  { id: 149, name: 'Dragonite', types: ['dragon','flying'], stats: [91,134,95,100,100,80], abilities: ['Inner Focus','Multiscale'], evo: 'Từ Dragonair Lv 55 (Thắng Benga nhận Shiny Dratini ở White 2!)', build: 'Dragon Dance, Outrage / Dragon Claw, Fire Punch / Earthquake, ExtremeSpeed' },
+  { id: 479, name: 'Rotom-Wash', types: ['electric','water'], stats: [50,65,107,105,107,86], abilities: ['Levitate'], evo: 'Đổi dạng Rotom tại tầng hầm Shopping Mall Nine (Chỉ sợ duy nhất hệ Cỏ!)', build: 'Hydro Pump, Thunderbolt / Volt Switch, Will-O-Wisp, Pain Split' }
 ];
 
 // Gen 5 type restoration map for Pokemon that gained/changed to Fairy in Gen 6+

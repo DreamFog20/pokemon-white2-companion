@@ -103,7 +103,7 @@
         else if (mult < 1) defMatrix[atk].resist++;
         else if (mult > 1) defMatrix[atk].weak++;
       }
-      const myAtkTypes = new Set([...m.types, ...(m.moveTypes || [])]);
+      const myAtkTypes = new Set(TC.getActualAttackTypes(m).types);
       for (const def of window.W2_TYPES) {
         for (const mt of myAtkTypes) {
           if (TC.getSingleMult(mt, def) >= 2) {
@@ -129,6 +129,15 @@
     });
     const dropIco = document.getElementById('dropOverlayIcon');
     if (dropIco) dropIco.innerHTML = I.svg('gamepad', 28);
+  }
+
+  function syncHeaderHeight() {
+    const header = document.querySelector('.app-header');
+    if (!header) return;
+    const h = header.offsetHeight || Math.round(header.getBoundingClientRect().height);
+    if (h > 0) {
+      document.documentElement.style.setProperty('--header-h', `${h}px`);
+    }
   }
 
   function renderHeaderControls() {
@@ -537,7 +546,7 @@
     const filteredBosses = window.W2_BOSSES.filter(b => grp === 'all' || b.group === grp);
 
     const bossGroups = [
-      { id: 'all', label: 'Tất cả (22)' },
+      { id: 'all', label: `Tất cả (${window.W2_BOSSES.length})` },
       { id: 'gym', label: '8 Gym' },
       { id: 'story', label: 'Cốt truyện & Rival' },
       { id: 'league', label: 'E4 & Iris' },
@@ -659,7 +668,7 @@
             </button>
           ` : ''}
         </div>
-        <div class="small muted">Gen 5: Không có Tiên • Thép kháng Ma/Bóng tối • Có Air Balloon &amp; Mold Breaker</div>
+        <div class="small muted">Gen 5: Không có Tiên • Thép kháng Ma/Bóng tối • Air Balloon, Mold Breaker, Huge Power, Scrappy, Tinted Lens</div>
       </div>
 
       ${S.data.battleMode === 'boss' ? renderBossPlanMatrix(boss) : ''}
@@ -1292,11 +1301,21 @@
               const isFriendEvo = !m.isEgg && FRIENDSHIP_EVO_IDS.has(m.id);
               const friendPct = typeof m.friendship === 'number' ? Math.min(100, Math.round(m.friendship / 255 * 100)) : null;
 
-              const movesDisp = (m.moves && m.moves.length)
+              const hasRealMoves = Array.isArray(m.moves) && m.moves.length > 0;
+              const realMoveAtkTypes = new Set(
+                (m.moves || []).filter(mv => mv && mv.category !== 'stat' && mv.type).map(mv => mv.type)
+              );
+              const actualAtkTypes = new Set(TC.getActualAttackTypes(m).types);
+              const missingStabTypes = hasRealMoves
+                ? (m.types || []).filter(t => !actualAtkTypes.has(t))
+                : [];
+
+              const movesDisp = hasRealMoves
                 ? m.moves.map(mv => `${mv.name}${mv.pp !== undefined ? ` (${mv.pp})` : ''}`).join(' • ')
                 : (m.moveNames && m.moveNames.length ? m.moveNames.join(' • ') : '');
 
-              const rs = m.realStats || (dex.stats ? SC.calcStats(dex.stats, m.level, m.ivs || undefined, m.evs || undefined, m.nature || '', m.id) : null);
+              const baseStats = (dex && dex.stats) || m.baseStats || null;
+              const rs = m.realStats || (baseStats ? SC.calcStats(baseStats, m.level, m.ivs || undefined, m.evs || undefined, m.nature || '', m.id) : null);
               const statNames = ['HP','Atk','Def','SpA','SpD','Spe'];
 
               const hpInfo = m.hiddenPower || (m.ivs && SC.calcHiddenPower ? SC.calcHiddenPower(m.ivs) : null);
@@ -1311,13 +1330,14 @@
                     ${m.heldItemName ? `<span>${I.svg('briefcase', 12)} <strong>${esc(m.heldItemName)}</strong></span>` : ''}
                   </div>
                   ${rs ? `
-                    <div class="real-stats-row mono" title="${m.realStats ? 'Chỉ số thực từ file .sav' : 'Chỉ số ước tính theo Level'}">
+                    <div class="real-stats-row mono" data-stats-uid="${m.uid}" title="${m.realStats ? 'Chỉ số thực từ file .sav' : 'Chỉ số ước tính theo Level'}">
                       ${rs.map((v, i) => `<span>${statNames[i]} <strong>${v}</strong></span>`).join('')}
                     </div>
                   ` : ''}
                   ${m.ivs ? `<div><strong>IVs:</strong> <span class="mono">${m.ivs.join('/')}</span>${m.evs ? ` &nbsp;•&nbsp; <strong>EVs:</strong> <span class="mono">${m.evs.join('/')}</span>` : ''}</div>` : ''}
                   ${hpBadgeHtml}
                   ${movesDisp ? `<div><strong>Chiêu (PP):</strong> ${esc(movesDisp)}</div>` : ''}
+                  <div data-stab-warn-uid="${m.uid}">${missingStabTypes.length ? `<div style="color:var(--warn-ink)">${I.svg('alertTriangle', 12)} <strong>Chưa có đòn đánh STAB từ .sav:</strong> ${missingStabTypes.map(t => typePill(t)).join(' ')}</div>` : ''}</div>
                   ${friendPct !== null ? `
                     <div>
                       <div style="display:flex;justify-content:space-between;margin-bottom:3px">
@@ -1372,12 +1392,12 @@
                     ${telemetryHtml}
 
                     <div>
-                      <div class="small muted" style="margin-bottom:5px;font-weight:600">Hệ chiêu phủ thêm ngoài STAB (tự đọc từ .sav hoặc bấm chọn):</div>
+                      <div class="small muted" style="margin-bottom:5px;font-weight:600">${hasRealMoves ? 'Hệ chiêu phủ thêm (đã lấy chiêu thật từ .sav — bấm để giả lập thêm):' : 'Hệ chiêu phủ thêm ngoài STAB (bấm chọn):'}</div>
                       <div class="coverage-picker">
                         ${window.W2_TYPES.map(t => {
                           const isStab = m.types.includes(t);
                           const isPicked = (m.moveTypes || []).includes(t);
-                          if (isStab) return '';
+                          if (isStab && (!hasRealMoves || realMoveAtkTypes.has(t))) return '';
                           const meta = window.W2_TYPE_META[t];
                           return `<button type="button" class="type-pill type-pill-btn ${isPicked ? 'selected' : ''}"
                             aria-pressed="${isPicked}"
@@ -1497,22 +1517,40 @@
       });
     });
 
-    // Partial update for Level — zero sprite flicker, preserves scroll!
-    document.querySelectorAll('[data-level-uid]').forEach(inp => {
-      inp.addEventListener('change', () => {
-        const uid = inp.dataset.levelUid;
-        const lv = Math.max(1, Math.min(100, Number(inp.value) || 1));
-        inp.value = lv;
-        S.updateTeamMember(uid, { level: lv, realStats: null });
-        const cap = S.getCurrentStageCap();
-        const capSlot = document.querySelector(`[data-cap-uid="${uid}"]`);
-        if (capSlot) {
-          capSlot.innerHTML = lv > cap
-            ? `<span class="meta-chip" style="color:var(--danger-ink);border-color:var(--danger-border)">${I.svg('alertTriangle', 12)} Vượt Cap ${cap}</span>`
-            : '';
+    // Partial update for Level — zero sprite flicker, preserves scroll & updates 6 stats live!
+    const statNames = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
+    const applyLevelPartial = (inp, clampInput) => {
+      const uid = inp.dataset.levelUid;
+      const raw = Number(inp.value);
+      if (!clampInput && (inp.value.trim() === '' || Number.isNaN(raw) || raw < 1 || raw > 100)) return;
+      const lv = Math.max(1, Math.min(100, Math.round(raw) || 1));
+      if (clampInput) inp.value = lv;
+      S.updateTeamMember(uid, { level: lv, realStats: null });
+      const m = S.data.team.find(x => x.uid === uid);
+      const cap = S.getCurrentStageCap();
+      const capSlot = document.querySelector(`[data-cap-uid="${uid}"]`);
+      if (capSlot) {
+        capSlot.innerHTML = lv > cap
+          ? `<span class="meta-chip" style="color:var(--danger-ink);border-color:var(--danger-border)">${I.svg('alertTriangle', 12)} Vượt Cap ${cap}</span>`
+          : '';
+      }
+      const statsSlot = document.querySelector(`[data-stats-uid="${uid}"]`);
+      if (statsSlot && m) {
+        const dex = DB.findLocal(m.name) || DB.findLocal(String(m.id)) || {};
+        const baseStats = dex.stats || m.baseStats || null;
+        if (baseStats) {
+          const newStats = SC.calcStats(baseStats, lv, m.ivs || undefined, m.evs || undefined, m.nature || '', m.id);
+          if (newStats) {
+            statsSlot.title = 'Chỉ số ước tính theo Level';
+            statsSlot.innerHTML = newStats.map((v, i) => `<span>${statNames[i]} <strong>${v}</strong></span>`).join('');
+          }
         }
-        refreshTeamAnalyticsPartial();
-      });
+      }
+      refreshTeamAnalyticsPartial();
+    };
+    document.querySelectorAll('[data-level-uid]').forEach(inp => {
+      inp.addEventListener('input', () => applyLevelPartial(inp, false));
+      inp.addEventListener('change', () => applyLevelPartial(inp, true));
     });
 
     // Partial update for Ability — zero sprite flicker!
@@ -1537,6 +1575,15 @@
         S.updateTeamMember(uid, { moveTypes: [...cur] });
         btn.classList.toggle('selected', added);
         btn.setAttribute('aria-pressed', String(added));
+        const updatedMon = S.data.team.find(x => x.uid === uid);
+        const stabWarnSlot = document.querySelector(`[data-stab-warn-uid="${uid}"]`);
+        if (stabWarnSlot && updatedMon && Array.isArray(updatedMon.moves) && updatedMon.moves.length > 0) {
+          const atkSet = new Set(TC.getActualAttackTypes(updatedMon).types);
+          const missing = (updatedMon.types || []).filter(t => !atkSet.has(t));
+          stabWarnSlot.innerHTML = missing.length
+            ? `<div style="color:var(--warn-ink)">${I.svg('alertTriangle', 12)} <strong>Chưa có đòn đánh STAB từ .sav:</strong> ${missing.map(t => typePill(t)).join(' ')}</div>`
+            : '';
+        }
         refreshTeamAnalyticsPartial();
       });
     });
@@ -1836,8 +1883,8 @@
 
         <div class="panel">
           <div class="panel-header">
-            <h3 class="panel-title">${I.svg('grid', 16)} Bảng Khắc Hệ 17×17 (Rê chuột để dóng Hàng × Cột)</h3>
-            <span class="small muted" id="crosshairReadout">Hàng = Hệ Đánh • Cột = Hệ Đỡ</span>
+            <h3 class="panel-title">${I.svg('grid', 16)} Bảng Khắc Hệ 17×17 (Rê chuột hoặc chạm ô để dóng Hàng × Cột)</h3>
+            <span class="small muted" id="crosshairReadout">Hàng = Hệ Đánh • Cột = Hệ Đỡ (Chạm ô để ghim)</span>
           </div>
           <div class="chart-scroll">
             <table class="type-table mono" id="gen5TypeTable">
@@ -2033,20 +2080,21 @@
       btn.addEventListener('click', () => { guideTmType = btn.dataset.tmType; render(); });
     });
 
-    // 17x17 Type Table Crosshair Highlighting
+    // 17x17 Type Table Crosshair Highlighting (Hover + Touch/Click Pin)
     const table = document.getElementById('gen5TypeTable');
     const readout = document.getElementById('crosshairReadout');
     if (table) {
+      let pinnedKey = null;
+      const defaultReadout = 'Hàng = Hệ Đánh • Cột = Hệ Đỡ (Chạm ô để ghim)';
+
       const clearHighlight = () => {
-        table.querySelectorAll('.hl-row, .hl-col, .hl-cross').forEach(el => {
-          el.classList.remove('hl-row', 'hl-col', 'hl-cross');
+        table.querySelectorAll('.hl-row, .hl-col, .hl-cross, .hl-pinned').forEach(el => {
+          el.classList.remove('hl-row', 'hl-col', 'hl-cross', 'hl-pinned');
         });
-        if (readout) readout.textContent = 'Hàng = Hệ Đánh • Cột = Hệ Đỡ';
+        if (readout) readout.textContent = defaultReadout;
       };
 
-      table.addEventListener('mouseover', e => {
-        const td = e.target.closest('td[data-row]');
-        if (!td) return;
+      const applyHighlight = (td, isPinned) => {
         clearHighlight();
         const r = td.dataset.row;
         const c = td.dataset.col;
@@ -2054,9 +2102,38 @@
         if (tr) tr.classList.add('hl-row');
         table.querySelectorAll(`[data-col="${c}"]`).forEach(cell => cell.classList.add('hl-col'));
         td.classList.add('hl-cross');
-        if (readout && td.dataset.tip) readout.textContent = td.dataset.tip;
+        if (isPinned) td.classList.add('hl-pinned');
+        if (readout && td.dataset.tip) {
+          readout.textContent = isPinned ? `${td.dataset.tip} (Đã ghim — chạm lại để bỏ)` : td.dataset.tip;
+        }
+      };
+
+      table.addEventListener('mouseover', e => {
+        if (pinnedKey) return;
+        const td = e.target.closest('td[data-row]');
+        if (!td) return;
+        applyHighlight(td, false);
       });
-      table.addEventListener('mouseleave', clearHighlight);
+
+      table.addEventListener('mouseleave', () => {
+        if (!pinnedKey) clearHighlight();
+      });
+
+      table.addEventListener('click', e => {
+        const td = e.target.closest('td[data-row]');
+        if (!td) {
+          if (pinnedKey) { pinnedKey = null; clearHighlight(); }
+          return;
+        }
+        const key = `${td.dataset.row},${td.dataset.col}`;
+        if (pinnedKey === key) {
+          pinnedKey = null;
+          clearHighlight();
+        } else {
+          pinnedKey = key;
+          applyHighlight(td, true);
+        }
+      });
     }
   }
 
@@ -2182,6 +2259,7 @@
       S.data.compactMode = !S.data.compactMode;
       S.save();
       renderHeaderControls();
+      syncHeaderHeight();
       toast(S.data.compactMode ? 'Đã bật chế độ Cột hẹp (đặt cạnh giả lập)' : 'Đã chuyển về chế độ Toàn màn hình');
     });
 
@@ -2189,6 +2267,7 @@
       S.data.theme = S.data.theme === 'light' ? 'dark' : 'light';
       S.save();
       renderHeaderControls();
+      syncHeaderHeight();
     });
 
     document.getElementById('btnExport').addEventListener('click', () => {
@@ -2303,4 +2382,10 @@
   hydrateStaticIcons();
   bindGlobalEvents();
   render();
+  syncHeaderHeight();
+  const appHeaderEl = document.querySelector('.app-header');
+  if (appHeaderEl && typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(syncHeaderHeight).observe(appHeaderEl);
+  }
+  window.addEventListener('resize', syncHeaderHeight);
 })();

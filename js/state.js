@@ -77,6 +77,7 @@ window.W2State = {
       ivs: Array.isArray(overrides.ivs) ? overrides.ivs : null,
       evs: Array.isArray(overrides.evs) ? overrides.evs : null,
       hiddenPower: overrides.hiddenPower || (Array.isArray(overrides.ivs) && window.W2StatCalc ? window.W2StatCalc.calcHiddenPower(overrides.ivs) : null),
+      baseStats: Array.isArray(pokemon.stats) ? [...pokemon.stats] : (Array.isArray(overrides.baseStats) ? overrides.baseStats : null),
       realStats: Array.isArray(overrides.realStats) ? overrides.realStats : null,
       note: overrides.note || ''
     };
