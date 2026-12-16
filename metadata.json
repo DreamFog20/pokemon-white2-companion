@@ -1,0 +1,5 @@
+{
+  "name": "Unova Tactical Dex",
+  "description": "Pokémon White 2 (Gen 5) tactical companion with boss matchup planner, .sav save parser, team builder, route finder, and type chart.",
+  "requestFramePermissions": []
+}

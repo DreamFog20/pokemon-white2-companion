@@ -21,6 +21,9 @@
   let wildSearchQuery = '';
   let wildAbilityOverride = null;
   let teamAddQuery = '';
+  let pcBoxSearch = '';
+  let pcBoxFilter = 'all';
+  const expandedTeamUids = new Set();
   let clearArmedTimer = null;
 
   function esc(str) {
@@ -172,7 +175,7 @@
   }
 
   // ==========================================================================
-  // BENTO TELEMETRY STRIP (INDEPENDENT PARTIAL UPDATE TARGET)
+  // COMPACT STATUS STRIP (1-LINE SUMMARY — INDEPENDENT PARTIAL UPDATE TARGET)
   // ==========================================================================
   function renderTelemetryHtml() {
     const cap = S.getCurrentStageCap();
@@ -184,49 +187,39 @@
     ).join('');
 
     const lvlDiff = activeTeam.length ? avgLvl - cap : null;
-    const lvlNote = activeTeam.length === 0
-      ? 'Kéo thả file .sav hoặc thêm Pokémon'
-      : (lvlDiff < -3 ? `Thiếu ~${Math.abs(lvlDiff)} cấp so với Cap ${cap}`
-        : (lvlDiff > 2 ? `Cao hơn Level Cap ${cap}` : `Sát Level Cap ${cap} (ổn định)`));
+    const lvlColor = lvlDiff !== null && lvlDiff < -3 ? 'var(--warn-ink)' : 'var(--ink-primary)';
 
     return `
-      <section class="kpi-strip" aria-label="Tổng quan nhanh đội hình và tiến độ">
-        <div class="kpi-card">
-          <div class="kpi-label">${I.svg('award', 13)} ${tm ? `Trainer: ${esc(tm.trainerName)}` : 'Tiến độ Unova'}</div>
-          <div class="kpi-val">
-            <span class="mono">${earnedBadges}/8</span>
-            <span class="small muted">Huy hiệu</span>
-            ${S.data.bossMode === 'challenge' ? '<span class="lvl-badge" style="color:var(--danger-ink);border-color:var(--danger-border);background:var(--danger-soft)">Challenge</span>' : ''}
-          </div>
-          <div class="badge-pips" aria-label="Đã đạt ${earnedBadges} trên 8 huy hiệu">${pips}</div>
-          <div class="kpi-sub">${tm ? `Chơi ${esc(tm.playtime)} • Box: ${S.data.pcBox.length} con` : 'Kéo thả file .sav hoặc bấm Đọc .sav'}</div>
+      <section class="status-strip" aria-label="Tổng quan nhanh đội hình và tiến độ">
+        <div class="status-item">
+          <span class="status-label">${tm ? esc(tm.trainerName) : 'Huy hiệu'}</span>
+          <strong class="mono">${earnedBadges}/8</strong>
+          <span class="badge-pips" aria-label="Đã đạt ${earnedBadges} trên 8 huy hiệu">${pips}</span>
+          ${S.data.bossMode === 'challenge' ? '<span class="status-flag danger">Challenge</span>' : ''}
         </div>
 
-        <div class="kpi-card">
-          <div class="kpi-label">${I.svg('zap', 13)} Level TB / Cap</div>
-          <div class="kpi-val mono">
-            <span>${activeTeam.length ? `Lv.${avgLvl}` : '—'}</span>
-            <span class="small muted">/ Cap ${cap}</span>
-          </div>
-          <div class="kpi-sub" style="color:${lvlDiff !== null && lvlDiff < -3 ? 'var(--warn-ink)' : 'var(--ink-muted)'}">${esc(lvlNote)}</div>
+        <span class="status-sep" aria-hidden="true"></span>
+
+        <div class="status-item" title="${activeTeam.length ? `Level trung bình đội hình so với Level Cap ${cap}` : 'Kéo thả file .sav hoặc thêm Pokémon ở Tab Team'}">
+          <span class="status-label">Level TB</span>
+          <strong class="mono" style="color:${lvlColor}">${activeTeam.length ? `Lv.${avgLvl}` : '—'}</strong>
+          <span class="small muted mono">/ Cap ${cap}</span>
         </div>
 
-        <div class="kpi-card">
-          <div class="kpi-label">${I.svg(holes.length ? 'shieldAlert' : 'shieldCheck', 13)} Lỗ hổng hệ</div>
-          <div class="kpi-val">
-            <span class="mono" style="color:${holes.length ? 'var(--danger-ink)' : 'var(--good-ink)'}">${holes.length}</span>
-            <span class="small muted">hệ nguy hiểm</span>
-          </div>
-          <div class="kpi-sub">${holes.length ? holes.slice(0, 3).map(t => window.W2_TYPE_META[t].vi).join(', ') : (activeTeam.length ? 'Phòng thủ cân bằng tốt' : 'Thêm Pokémon để phân tích')}</div>
+        <span class="status-sep" aria-hidden="true"></span>
+
+        <div class="status-item" title="${holes.length ? 'Lỗ hổng: ' + holes.map(t => window.W2_TYPE_META[t].vi).join(', ') : 'Phòng thủ cân bằng'}">
+          <span class="status-label">Lỗ hổng hệ</span>
+          <strong class="mono" style="color:${holes.length ? 'var(--danger-ink)' : 'var(--good-ink)'}">${holes.length}</strong>
+          ${holes.length ? `<span class="small muted status-hide-xs">(${holes.slice(0, 2).map(t => window.W2_TYPE_META[t].vi).join(', ')})</span>` : ''}
         </div>
 
-        <div class="kpi-card">
-          <div class="kpi-label">${I.svg('swords', 13)} Phủ tấn công</div>
-          <div class="kpi-val mono">
-            <span>${activeTeam.length ? 17 - uncoveredOff.length : 0}/17</span>
-            <span class="small muted">hệ 2x+</span>
-          </div>
-          <div class="kpi-sub">${activeTeam.length ? (uncoveredOff.length ? `Còn thiếu ${uncoveredOff.length} hệ` : 'Phủ toàn bộ 17 hệ Gen 5') : 'STAB + chiêu phủ hệ'}</div>
+        <span class="status-sep" aria-hidden="true"></span>
+
+        <div class="status-item">
+          <span class="status-label">Phủ 2x</span>
+          <strong class="mono">${activeTeam.length ? 17 - uncoveredOff.length : 0}/17</strong>
+          <span class="small muted status-hide-xs">hệ</span>
         </div>
       </section>
     `;
@@ -391,20 +384,34 @@
 
   function renderBossPlanMatrix(boss) {
     const activeTeam = getActiveCombatTeam();
-    if (!S.data.showBattlePlan) return '';
+    const bossSelectHtml = `
+      <div class="plan-boss-picker">
+        <label for="planBossSelect" class="small muted" style="font-weight:600;white-space:nowrap">Boss:</label>
+        <select id="planBossSelect" class="select select-compact" aria-label="Chọn Boss để lập kế hoạch">
+          ${window.W2_BOSSES.map(b => `<option value="${b.id}" ${b.id === boss.id ? 'selected' : ''}>${esc(b.category)} — ${esc(b.name)}</option>`).join('')}
+        </select>
+      </div>
+    `;
+
     if (activeTeam.length === 0) {
       return `
         <div class="panel plan-panel">
-          <div class="panel-header" style="margin-bottom:4px">
-            <h2 class="panel-title">${I.svg('layers', 16)} Kế Hoạch Cả Trận: ${esc(boss.name)} (${boss.activeMode === 'challenge' ? 'Challenge Mode' : 'Normal Mode'})</h2>
+          <div class="panel-header">
+            <h2 class="panel-title">${I.svg('layers', 16)} Kế Hoạch Cả Trận: ${esc(boss.name)}</h2>
+            ${bossSelectHtml}
           </div>
-          <div class="small muted">Nạp file <strong>.sav</strong> hoặc thêm đội hình ở Tab 2 để xem ma trận phân công toàn đội (Team bạn × ${esc(boss.name)}).</div>
+          <div class="empty-state">
+            <div style="margin-bottom:10px">Nạp file <strong>.sav</strong> hoặc thêm đội hình ở Tab Team để xem ma trận phân công toàn đội (Team bạn × ${esc(boss.name)}).</div>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+              <button class="btn btn-primary btn-sm" id="btnGoTeamPlan">${I.svg('users', 14)} Tạo Team ngay</button>
+              <button class="btn btn-sm" id="btnLoadSamplePlan">${I.svg('zap', 14)} Nạp team mẫu White 2</button>
+            </div>
+          </div>
         </div>
       `;
     }
 
     const isChallenge = boss.activeMode === 'challenge';
-    // Build score matrix: rows = activeTeam, cols = boss.team
     const matrix = activeTeam.map(pm =>
       boss.team.map(em => {
         const dex = DB.findLocal(em.name);
@@ -412,7 +419,6 @@
       })
     );
 
-    // Greedy balanced assignment: pick best counter per boss slot, penalizing overloading one mon slightly
     const loadCount = new Array(activeTeam.length).fill(0);
     const assignments = boss.team.map((em, col) => {
       let bestRow = 0;
@@ -426,7 +432,6 @@
       return { bossMon: em, col, row: bestRow, playerMon: activeTeam[bestRow], eval: matrix[bestRow][col] };
     });
 
-    // Check PC Box bench for standout upgrades against weak assignments
     let pcTips = [];
     if (S.data.pcBox && S.data.pcBox.length > 0) {
       const weakSlots = assignments.filter(a => a.eval.score < 22);
@@ -462,8 +467,11 @@
     return `
       <div class="panel plan-panel">
         <div class="panel-header">
-          <h2 class="panel-title">${I.svg('layers', 16)} Ma Trận Kế Hoạch Cả Trận: ${esc(boss.name)}</h2>
-          <span class="small muted">Viền xanh = Được phân công • Biểu tượng tia sét = Đi trước • Bấm ô để soi chi tiết</span>
+          <div>
+            <h2 class="panel-title">${I.svg('layers', 16)} Ma Trận Cả Trận: ${esc(boss.name)}</h2>
+            <div class="small muted" style="margin-top:2px">Viền xanh = Phân công tối ưu · Tia sét = Đi trước · Bấm ô để mở soi chi tiết</div>
+          </div>
+          ${bossSelectHtml}
         </div>
 
         <div class="plan-scroll">
@@ -471,7 +479,7 @@
             <thead>
               <tr>
                 <th class="plan-row-head" style="font-family:var(--font-body)">Đội bạn \\ ${esc(boss.name)}</th>
-                ${boss.team.map((em, c) => `
+                ${boss.team.map(em => `
                   <th>
                     <div style="font-family:var(--font-heading)">${esc(em.name)}</div>
                     <div class="small muted">Lv.${em.level}</div>
@@ -506,17 +514,17 @@
           </table>
         </div>
 
-        <div class="small muted" style="font-weight:700;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.03em">Phân công tối ưu đề xuất:</div>
+        <div class="section-kicker">Phân công đề xuất theo từng con địch</div>
         <div class="assign-grid">
           ${assignments.map(a => `
-            <div class="assign-card" style="cursor:pointer" data-plan-slot="${a.col}">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
-                <strong>vs ${esc(a.bossMon.name)} <span class="muted mono">Lv.${a.bossMon.level}</span></strong>
+            <button type="button" class="assign-card" data-plan-slot="${a.col}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%">
+                <strong>vs ${esc(a.bossMon.name)} <span class="muted mono small">Lv.${a.bossMon.level}</span></strong>
                 <span class="verdict-tag ${a.eval.verdictClass}" style="font-size:10px;padding:1px 7px">${esc(a.eval.verdict)}</span>
               </div>
-              <div>
-                Tung: <strong style="color:var(--accent)">${esc(a.playerMon.name)}</strong>
-                ${a.eval.bestOffenseType ? `<span class="small muted">(${window.W2_TYPE_META[a.eval.bestOffenseType].vi} ${a.eval.bestOffense}x${a.eval.bestIsStab ? ' STAB' : ''})</span>` : ''}
+              <div class="small">
+                Tung <strong style="color:var(--accent)">${esc(a.playerMon.name)}</strong>
+                ${a.eval.bestOffenseType ? `<span class="muted">· ${window.W2_TYPE_META[a.eval.bestOffenseType].vi} ${a.eval.bestOffense}x${a.eval.bestIsStab ? ' STAB' : ''}</span>` : ''}
               </div>
               ${a.eval.speedStatus ? `
                 <div class="small muted">
@@ -525,13 +533,13 @@
                   </strong>
                 </div>
               ` : ''}
-            </div>
+            </button>
           `).join('')}
         </div>
 
         ${pcTips.length ? `
-          <div class="strategy-box" style="margin-top:10px;margin-bottom:0">
-            <strong>${I.svg('box', 14)} Gợi ý rút quân từ PC Box (.sav):</strong><br>
+          <div class="strategy-box" style="margin-top:12px;margin-bottom:0">
+            <strong>Gợi ý rút quân từ PC Box (.sav):</strong><br>
             ${pcTips.join('<br>')}
           </div>
         ` : ''}
@@ -542,54 +550,78 @@
   function renderBattleTab() {
     const boss = getEffectiveSelectedBoss();
     const enemy = getActiveEnemy();
-    const grp = S.data.bossGroupFilter || 'all';
+    const rawBoss = window.W2_BOSSES.find(b => b.id === boss.id);
+    const grp = S.data.bossGroupFilter || (rawBoss ? rawBoss.group : 'gym');
     const filteredBosses = window.W2_BOSSES.filter(b => grp === 'all' || b.group === grp);
 
     const bossGroups = [
-      { id: 'all', label: `Tất cả (${window.W2_BOSSES.length})` },
       { id: 'gym', label: '8 Gym' },
-      { id: 'story', label: 'Cốt truyện & Rival' },
+      { id: 'story', label: 'Cốt truyện' },
       { id: 'league', label: 'E4 & Iris' },
-      { id: 'postgame', label: 'Post-game' }
+      { id: 'postgame', label: 'Post-game' },
+      { id: 'all', label: `Tất cả (${window.W2_BOSSES.length})` }
     ];
+
+    const topBar = `
+      <div class="battle-toolbar">
+        <div class="mode-switch" role="group" aria-label="Chế độ soi trận">
+          <button class="mode-btn ${S.data.battleMode === 'boss' ? 'active' : ''}" data-battle-mode="boss" aria-pressed="${S.data.battleMode === 'boss'}">
+            ${I.svg('trophy', 14)} Soi Boss / Gym
+          </button>
+          <button class="mode-btn ${S.data.battleMode === 'plan' ? 'active' : ''}" data-battle-mode="plan" aria-pressed="${S.data.battleMode === 'plan'}">
+            ${I.svg('layers', 14)} Kế hoạch cả trận
+          </button>
+          <button class="mode-btn ${S.data.battleMode === 'wild' ? 'active' : ''}" data-battle-mode="wild" aria-pressed="${S.data.battleMode === 'wild'}">
+            ${I.svg('search', 14)} Tra nhanh
+          </button>
+        </div>
+
+        ${S.data.battleMode !== 'wild' ? `
+          <div class="mode-switch" role="group" aria-label="Độ khó Boss">
+            <button class="mode-btn ${S.data.bossMode === 'normal' ? 'active' : ''}" data-boss-mode="normal" aria-pressed="${S.data.bossMode === 'normal'}">Normal</button>
+            <button class="mode-btn ${S.data.bossMode === 'challenge' ? 'challenge-active' : ''}" data-boss-mode="challenge" aria-pressed="${S.data.bossMode === 'challenge'}">Challenge</button>
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    if (S.data.battleMode === 'plan') {
+      return `${topBar}${renderBossPlanMatrix(boss)}`;
+    }
 
     const leftColumn = S.data.battleMode === 'boss'
       ? `
         <div class="panel">
-          <div class="panel-header">
-            <h2 class="panel-title">${I.svg('trophy', 16)} Chọn Boss / Gym White 2</h2>
-            <div class="mode-switch" role="group" aria-label="Độ khó Boss">
-              <button class="mode-btn ${S.data.bossMode === 'normal' ? 'active' : ''}" data-boss-mode="normal" aria-pressed="${S.data.bossMode === 'normal'}">Normal</button>
-              <button class="mode-btn ${S.data.bossMode === 'challenge' ? 'challenge-active' : ''}" data-boss-mode="challenge" aria-pressed="${S.data.bossMode === 'challenge'}">Challenge</button>
-            </div>
-          </div>
-
-          <div class="pill-row" style="margin-bottom:10px">
+          <div class="boss-group-tabs" role="group" aria-label="Nhóm Boss">
             ${bossGroups.map(g => `
-              <button class="btn btn-sm ${grp === g.id ? 'btn-primary' : ''}" data-boss-group="${g.id}" aria-pressed="${grp === g.id}">${g.label}</button>
+              <button class="filter-tab ${grp === g.id ? 'active' : ''}" data-boss-group="${g.id}" aria-pressed="${grp === g.id}">${g.label}</button>
             `).join('')}
           </div>
 
-          <div class="boss-pills">
+          <div class="boss-pills ${grp === 'all' ? 'boss-pills-scroll' : ''}">
             ${filteredBosses.map(b => {
               const active = b.id === boss.id ? 'active' : '';
               const cur = b.stage === Number(S.data.currentStage) ? 'current-stage' : '';
               return `<button class="boss-pill ${active} ${cur}" data-boss-id="${b.id}" aria-pressed="${b.id === boss.id}">
-                <span>${esc(b.category)}</span> <strong>${esc(b.name)}</strong>
+                <span class="boss-pill-cat">${esc(b.category)}</span> <strong>${esc(b.name)}</strong>
               </button>`;
             }).join('')}
           </div>
 
-          <div class="boss-meta-bar">
-            ${typePill(boss.specialty, '', 'type-pill-lg')}
-            <span class="meta-chip">${I.svg('mapPin', 13)} ${esc(boss.city)}</span>
-            <span class="meta-chip mono">${I.svg('zap', 13)} Cap Lv.${boss.levelCap}</span>
-            <span class="meta-chip">${I.svg('award', 13)} ${esc(boss.reward)}</span>
+          <div class="boss-header-summary">
+            <div class="boss-meta-line">
+              ${typePill(boss.specialty)}
+              <span>${esc(boss.city)}</span>
+              <span class="dot-sep" aria-hidden="true">·</span>
+              <span class="mono">Cap Lv.${boss.levelCap}</span>
+              <span class="dot-sep" aria-hidden="true">·</span>
+              <span>${esc(boss.reward)}</span>
+            </div>
           </div>
 
           ${boss.starterDependent ? `
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-              <span class="small muted" style="font-weight:700">Starter của bạn:</span>
+              <span class="small muted" style="font-weight:600">Starter của bạn:</span>
               <div class="mode-switch" role="group" aria-label="Chọn Starter của bạn để đổi đội hình Rival Hugh">
                 <button class="mode-btn ${S.data.playerStarter === 'oshawott' ? 'active' : ''}" data-player-starter="oshawott" aria-pressed="${S.data.playerStarter === 'oshawott'}">Oshawott</button>
                 <button class="mode-btn ${S.data.playerStarter === 'snivy' ? 'active' : ''}" data-player-starter="snivy" aria-pressed="${S.data.playerStarter === 'snivy'}">Snivy</button>
@@ -599,7 +631,7 @@
           ` : ''}
 
           <div class="strategy-box">
-            <strong>${I.svg('lightbulb', 14)} Chiến thuật qua ${esc(boss.name)}:</strong> ${esc(boss.strategy)}
+            <strong>Mẹo qua ${esc(boss.name)}:</strong> ${esc(boss.strategy)}
           </div>
 
           <div class="boss-team-list" id="bossRosterList">
@@ -613,12 +645,11 @@
                       <span class="enemy-name">${esc(m.name)}</span>
                       <span class="lvl-badge">Lv.${m.level}</span>
                     </div>
-                    <div class="pill-row">
-                      ${m.types.map(t => typePill(t)).join('')}
-                      <span class="meta-chip">${I.svg('sparkles', 12)} ${esc(m.ability)}</span>
-                      ${m.item ? `<span class="meta-chip">${I.svg('briefcase', 12)} ${esc(m.item)}</span>` : ''}
+                    <div class="enemy-meta-row">
+                      <span class="pill-row">${m.types.map(t => typePill(t)).join('')}</span>
+                      <span class="small muted">${esc(m.ability)}${m.item ? ` · ${esc(m.item)}` : ''}</span>
                     </div>
-                    <div class="moves-inline" title="${esc(m.moves.join(' • '))}">Chiêu: ${esc(m.moves.join(' • '))}</div>
+                    <div class="moves-inline" title="${esc(m.moves.join(' · '))}">${esc(m.moves.join(' · '))}</div>
                   </div>
                 </button>
               `;
@@ -631,18 +662,14 @@
           <div class="panel-header">
             <h2 class="panel-title">${I.svg('search', 16)} Tra Nhanh Pokémon Địch (Gen 1–5)</h2>
           </div>
-          <p class="small muted" style="margin-top:0">
-            Gõ tên tiếng Anh hoặc số Pokédex. Hỗ trợ phím <strong>↑ / ↓ / Enter</strong> trên danh sách gợi ý + tự động tra PokéAPI cho #1–#649.
-          </p>
-          <div class="search-wrap" style="margin-bottom:12px">
-            <label for="wildSearchInput" class="small muted" style="display:block;margin-bottom:4px;font-weight:600">Tên Pokémon (phím tắt <kbd class="kbd-hint">/</kbd>)</label>
+          <div class="search-wrap" style="margin-bottom:14px">
             <div style="display:flex;gap:8px">
-              <input id="wildSearchInput" class="input" placeholder="VD: Hydreigon, Excadrill, Spiritomb, Garchomp..." value="${esc(wildSearchQuery)}" autocomplete="off" />
-              <button id="btnWildApiFetch" class="btn btn-primary" style="white-space:nowrap">${I.svg('globe', 14)} Tra ngay</button>
+              <input id="wildSearchInput" class="input" aria-label="Tìm tên Pokémon tiếng Anh hoặc số Pokédex" placeholder="Gõ tên tiếng Anh hoặc #ID (VD: Hydreigon, Excadrill...)" value="${esc(wildSearchQuery)}" autocomplete="off" />
+              <button id="btnWildApiFetch" class="btn btn-primary" style="white-space:nowrap">${I.svg('globe', 14)} Tra</button>
             </div>
             <div id="wildAutocomplete" class="autocomplete-list" role="listbox" style="display:none"></div>
           </div>
-          <div class="small muted" style="margin-bottom:6px;font-weight:600">Truy cập nhanh các địch thủ khó:</div>
+          <div class="section-kicker">Địch thủ hay gặp trong White 2</div>
           <div class="pill-row">
             ${['Excadrill','Klinklang','Haxorus','Hydreigon','Eelektross','Spiritomb','Garchomp','Chandelure','Jellicent','Volcarona'].map(n =>
               `<button class="btn btn-sm" data-quick-wild="${n}">${n}</button>`
@@ -652,27 +679,7 @@
       `;
 
     return `
-      <div class="panel-header" style="margin-bottom:12px">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <div class="mode-switch" role="group" aria-label="Chế độ soi trận">
-            <button class="mode-btn ${S.data.battleMode === 'boss' ? 'active' : ''}" data-battle-mode="boss" aria-pressed="${S.data.battleMode === 'boss'}">
-              ${I.svg('trophy', 14)} Đấu Gym / Boss
-            </button>
-            <button class="mode-btn ${S.data.battleMode === 'wild' ? 'active' : ''}" data-battle-mode="wild" aria-pressed="${S.data.battleMode === 'wild'}">
-              ${I.svg('search', 14)} Tra Pokémon bất kỳ
-            </button>
-          </div>
-          ${S.data.battleMode === 'boss' ? `
-            <button class="btn btn-sm ${S.data.showBattlePlan ? 'btn-primary' : ''}" id="btnToggleBattlePlan" aria-pressed="${!!S.data.showBattlePlan}">
-              ${I.svg('layers', 13)} ${S.data.showBattlePlan ? 'Ẩn ma trận kế hoạch' : 'Hiện ma trận kế hoạch'}
-            </button>
-          ` : ''}
-        </div>
-        <div class="small muted">Gen 5: Không có Tiên • Thép kháng Ma/Bóng tối • Air Balloon, Mold Breaker, Huge Power, Scrappy, Tinted Lens</div>
-      </div>
-
-      ${S.data.battleMode === 'boss' ? renderBossPlanMatrix(boss) : ''}
-
+      ${topBar}
       <div class="battle-grid">
         <div>${leftColumn}</div>
         <div id="enemyDetailSlot">${renderEnemyDetailPanel(enemy)}</div>
@@ -814,6 +821,8 @@
       </div>
     ` : '';
 
+    const hasDetails = Boolean(enemy.stats || enemy.evo || enemy.build);
+
     return `
       <div class="panel">
         <div class="detail-hero">
@@ -823,14 +832,17 @@
               <h2 style="margin:0;font-family:var(--font-heading);font-size:20px">${esc(enemy.name)}</h2>
               <span class="small muted mono">#${enemy.id}</span>
               ${enemy.level ? `<span class="lvl-badge">Lv.${enemy.level}</span>` : ''}
+              ${enemy.isWild ? `<button class="btn btn-sm" id="btnAddWildToTeam" style="margin-left:auto">${I.svg('plus', 13)} Vào Team</button>` : ''}
             </div>
-            <div class="pill-row" style="margin-bottom:7px">
+            <div class="pill-row" style="margin-bottom:6px">
               ${enemy.types.map(t => typePill(t, '', 'type-pill-lg')).join('')}
             </div>
-            <div class="pill-row">
-              ${enemy.ability ? `<span class="meta-chip">${I.svg('sparkles', 12)} Ability: ${esc(enemy.ability)}</span>` : ''}
-              ${enemy.item ? `<span class="meta-chip">${I.svg('briefcase', 12)} Item: ${esc(enemy.item)}</span>` : ''}
-              ${enemy.isWild ? `<button class="btn btn-sm" id="btnAddWildToTeam">${I.svg('plus', 13)} Thêm vào Team</button>` : ''}
+            <div class="small muted">
+              ${[
+                enemy.ability ? `Ability: ${enemy.ability}` : '',
+                enemy.item ? `Item: ${enemy.item}` : '',
+                enemySpeEst ? `Speed ~${enemySpeEst.est}` : ''
+              ].filter(Boolean).map(esc).join(' · ')}
             </div>
           </div>
         </div>
@@ -838,16 +850,14 @@
         ${abilitySelectorHtml}
 
         ${enemy.moves && enemy.moves.length ? `
-          <div style="margin-bottom:12px">
-            <div class="small muted" style="font-weight:700;margin-bottom:5px;text-transform:uppercase;letter-spacing:0.03em">Bộ chiêu thức của địch</div>
-            <div class="pill-row">
-              ${enemy.moves.map(mv => `<span class="meta-chip">${I.svg('swords', 12)} ${esc(mv)}</span>`).join('')}
-            </div>
+          <div class="enemy-moves-bar">
+            <span class="small muted" style="font-weight:600">Chiêu địch:</span>
+            <span class="small">${esc(enemy.moves.join(' · '))}</span>
           </div>
         ` : ''}
 
-        <div style="margin-bottom:10px">
-          ${effSection(prof.x4, 'flame', 'Cực yếu (3x–4x — Ưu tiên kết liễu)', 'x4')}
+        <div class="eff-section-wrap">
+          ${effSection(prof.x4, 'flame', 'Cực yếu (3x–4x)', 'x4')}
           ${effSection(prof.x2, 'zap', 'Yếu (1.5x–2x)', 'x2')}
           ${resCombined.length ? `
             <div class="eff-group">
@@ -857,25 +867,34 @@
               </div>
             </div>
           ` : ''}
-          ${effSection(prof.x0, 'ban', 'Miễn nhiễm (0x — Không gây sát thương)', 'x0')}
-          ${prof.notes.length ? `<div class="ability-note-box">${prof.notes.map(n => `<div>${I.svg('alertTriangle', 13)} ${esc(n)}</div>`).join('')}</div>` : ''}
+          ${effSection(prof.x0, 'ban', 'Miễn nhiễm (0x)', 'x0')}
+          ${prof.notes.length ? `<div class="ability-note-box">${prof.notes.map(n => `<div>${esc(n)}</div>`).join('')}</div>` : ''}
         </div>
 
-        ${statsHtml}
-
-        <div style="border-top:1px solid var(--border-subtle);padding-top:12px;margin-top:8px">
-          <div class="panel-header" style="margin-bottom:8px">
-            <h3 class="panel-title" style="font-size:14px">${I.svg('cpu', 15)} Gợi Ý Tung Quân + Speed Check</h3>
-            <span class="small muted">Tính STAB 1.5x • Vật lý/Phép • Tốc độ</span>
+        <div class="detail-divider">
+          <div class="panel-header" style="margin-bottom:10px">
+            <h3 class="panel-title" style="font-size:14.5px">${I.svg('swords', 15)} Gợi Ý Tung Quân</h3>
+            <span class="small muted">STAB · Vật lý/Phép · Speed Check</span>
           </div>
           ${teamRecHtml}
         </div>
 
-        ${enemy.evo || enemy.build ? `
-          <div class="evo-tip-box" style="margin-top:12px">
-            ${enemy.evo ? `<div><strong>${I.svg('dna', 13)} Tiến hóa:</strong> ${esc(enemy.evo)}</div>` : ''}
-            ${enemy.build ? `<div style="margin-top:4px"><strong>${I.svg('book', 13)} Build gợi ý:</strong> ${esc(enemy.build)}</div>` : ''}
-          </div>
+        ${hasDetails ? `
+          <details class="collapsible-panel">
+            <summary class="collapsible-summary">
+              <span>Chỉ số gốc, Tiến hóa &amp; Build gợi ý</span>
+              ${roleInfo ? `<span class="small muted mono">${esc(roleInfo.role)} · BST ${roleInfo.bst}</span>` : ''}
+            </summary>
+            <div class="collapsible-body">
+              ${statsHtml}
+              ${enemy.evo || enemy.build ? `
+                <div class="evo-tip-box">
+                  ${enemy.evo ? `<div><strong>Tiến hóa:</strong> ${esc(enemy.evo)}</div>` : ''}
+                  ${enemy.build ? `<div style="margin-top:4px"><strong>Build gợi ý:</strong> ${esc(enemy.build)}</div>` : ''}
+                </div>
+              ` : ''}
+            </div>
+          </details>
         ` : ''}
       </div>
     `;
@@ -937,12 +956,31 @@
       });
     });
 
-    const btnPlan = document.getElementById('btnToggleBattlePlan');
-    if (btnPlan) btnPlan.addEventListener('click', () => {
-      S.data.showBattlePlan = !S.data.showBattlePlan;
+    const btnGoTeamPlan = document.getElementById('btnGoTeamPlan');
+    if (btnGoTeamPlan) btnGoTeamPlan.addEventListener('click', () => {
+      S.data.activeTab = 'team';
       S.save();
       render();
     });
+
+    const btnSamplePlan = document.getElementById('btnLoadSamplePlan');
+    if (btnSamplePlan) btnSamplePlan.addEventListener('click', () => {
+      S.loadSampleTeam();
+      toast('Đã nạp team mẫu White 2!');
+      render();
+    });
+
+    const planBossSel = document.getElementById('planBossSelect');
+    if (planBossSel) {
+      planBossSel.addEventListener('change', () => {
+        S.data.selectedBossId = planBossSel.value;
+        S.data.selectedBossSlot = 0;
+        const picked = window.W2_BOSSES.find(b => b.id === planBossSel.value);
+        if (picked && S.data.bossGroupFilter !== 'all') S.data.bossGroupFilter = picked.group;
+        S.save();
+        render();
+      });
+    }
 
     document.querySelectorAll('[data-boss-mode]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -985,7 +1023,6 @@
       });
     });
 
-    // Partial update when clicking Boss Pokémon slot (zero roster flicker!)
     const selectBossSlot = (idx) => {
       S.data.selectedBossSlot = idx;
       S.save();
@@ -1003,9 +1040,10 @@
 
     document.querySelectorAll('[data-plan-slot]').forEach(el => {
       el.addEventListener('click', () => {
-        selectBossSlot(Number(el.dataset.planSlot));
-        const detail = document.getElementById('enemyDetailSlot');
-        if (detail) detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        S.data.selectedBossSlot = Number(el.dataset.planSlot);
+        S.data.battleMode = 'boss';
+        S.save();
+        render();
       });
     });
 
@@ -1220,75 +1258,104 @@
     `;
   }
 
+  function renderPcBoxCardsHtml() {
+    const q = pcBoxSearch.trim().toLowerCase();
+    const boxF = pcBoxFilter;
+    const matched = [];
+    (S.data.pcBox || []).forEach((bm, origIdx) => {
+      if (boxF !== 'all' && String(bm.box) !== String(boxF)) return;
+      const dex = resolvePcMonDex(bm);
+      const name = bm.isEgg ? 'Trứng Pokémon' : (dex ? dex.name : (bm.nickname || `#${bm.id}`));
+      if (q) {
+        const typeNames = (dex && dex.types ? dex.types.map(t => (window.W2_TYPE_META[t]?.vi || '') + ' ' + t).join(' ') : '');
+        const hay = `${name} ${bm.nickname || ''} ${bm.abilityName || ''} ${bm.nature || ''} ${typeNames} #${bm.id} box ${bm.box}`.toLowerCase();
+        if (!hay.includes(q)) return;
+      }
+      matched.push({ bm, origIdx, dex, name });
+    });
+
+    if (matched.length === 0) {
+      return `<div class="empty-state" style="padding:20px">Không tìm thấy Pokémon nào trong PC Box khớp bộ lọc hiện tại.</div>`;
+    }
+
+    return `
+      <div class="pcbox-grid">
+        ${matched.map(({ bm, origIdx, dex, name }) => {
+          const types = dex ? dex.types : [];
+          return `
+            <div class="pcbox-card">
+              ${spriteHtml(bm.id, name, 'sm', bm.isEgg)}
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
+                  <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap">
+                    <strong>${esc(name)}</strong>
+                    ${!bm.isEgg && bm.level ? `<span class="lvl-badge">Lv.${bm.level}</span>` : ''}
+                  </div>
+                  <span class="small muted mono">Box ${bm.box}</span>
+                </div>
+                <div class="enemy-meta-row" style="margin:4px 0">
+                  <span class="pill-row">${types.length ? types.map(t => typePill(t)).join('') : (!bm.isEgg ? `<span class="small muted mono">#${bm.id}</span>` : '')}</span>
+                  ${bm.abilityName ? `<span class="small muted">${esc(bm.abilityName)}</span>` : ''}
+                </div>
+                <div class="small muted">
+                  ${[bm.nature, bm.heldItemName ? `Item: ${bm.heldItemName}` : ''].filter(Boolean).map(esc).join(' · ')}
+                </div>
+                ${!bm.isEgg ? `<button class="btn btn-sm" style="margin-top:6px" data-pcbox-add="${origIdx}">${I.svg(dex ? 'plus' : 'globe', 12)} ${dex ? 'Đưa vào Team' : 'Tra & Đưa vào Team'}</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
   function renderPcBoxSectionHtml() {
     if (!S.data.pcBox || S.data.pcBox.length === 0) return '';
+    const boxNums = [...new Set(S.data.pcBox.map(b => b.box))].sort((a, b) => a - b);
     return `
       <div class="panel">
         <div class="panel-header">
-          <h3 class="panel-title">${I.svg('box', 16)} PC Box Dự Bị Từ File .sav <span class="mono muted">(${S.data.pcBox.length} con)</span></h3>
-          <span class="small muted">Đưa nhanh Pokémon từ PC Box vào đội hình để test matchup</span>
+          <h3 class="panel-title">${I.svg('box', 16)} PC Box Dự Bị <span class="mono muted">(${S.data.pcBox.length})</span></h3>
+          <div class="inline-filters">
+            <input id="pcBoxSearchInput" class="input input-compact" style="min-width:170px" aria-label="Tìm Pokémon trong PC Box" placeholder="Tìm tên, hệ, Ability..." value="${esc(pcBoxSearch)}" />
+            <select id="pcBoxFilterSelect" class="select select-compact" aria-label="Lọc theo số Box">
+              <option value="all" ${pcBoxFilter === 'all' ? 'selected' : ''}>Tất cả Box</option>
+              ${boxNums.map(n => `<option value="${n}" ${String(pcBoxFilter) === String(n) ? 'selected' : ''}>Box ${n}</option>`).join('')}
+            </select>
+          </div>
         </div>
-        <div class="pcbox-grid">
-          ${S.data.pcBox.map((bm, idx) => {
-            const dex = resolvePcMonDex(bm);
-            const name = bm.isEgg ? 'Trứng Pokémon' : (dex ? dex.name : (bm.nickname || `#${bm.id}`));
-            const types = dex ? dex.types : [];
-            return `
-              <div class="pcbox-card">
-                ${spriteHtml(bm.id, name, 'sm', bm.isEgg)}
-                <div style="flex:1;min-width:0">
-                  <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
-                    <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap">
-                      <strong>${esc(name)}</strong>
-                      ${!bm.isEgg && bm.level ? `<span class="lvl-badge">Lv.${bm.level}</span>` : ''}
-                    </div>
-                    <span class="meta-chip mono">Box ${bm.box}</span>
-                  </div>
-                  <div class="pill-row" style="margin:4px 0">
-                    ${types.length ? types.map(t => typePill(t)).join('') : (!bm.isEgg ? `<span class="meta-chip">#${bm.id}</span>` : '')}
-                    ${bm.abilityName ? `<span class="small muted">${esc(bm.abilityName)}</span>` : ''}
-                  </div>
-                  <div class="small muted">
-                    ${bm.nature ? `${esc(bm.nature)}` : ''}
-                    ${bm.heldItemName ? ` • <strong>Item: ${esc(bm.heldItemName)}</strong>` : ''}
-                  </div>
-                  ${bm.ivs ? `<div class="small muted mono">IV: ${bm.ivs.join('/')}</div>` : ''}
-                  ${!bm.isEgg ? `<button class="btn btn-sm" style="margin-top:6px" data-pcbox-add="${idx}">${I.svg(dex ? 'plus' : 'globe', 12)} ${dex ? 'Đưa vào Team' : 'Tra & Đưa vào Team'}</button>` : ''}
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
+        <div id="pcBoxGridSlot">${renderPcBoxCardsHtml()}</div>
       </div>
     `;
   }
 
   function renderTeamTab() {
     const cap = S.getCurrentStageCap();
+    const hasPcBox = S.data.pcBox && S.data.pcBox.length > 0;
+    const teamSub = (S.data.activeTeamSubtab === 'pcbox' && hasPcBox) ? 'pcbox' : 'analytics';
 
     return `
       <div class="panel" style="margin-bottom:16px">
         <div class="panel-header">
-          <h2 class="panel-title">${I.svg('users', 16)} Đội Hình Pokémon White 2 <span class="mono muted">(${S.data.team.length}/6)</span></h2>
+          <h2 class="panel-title">${I.svg('users', 16)} Đội Hình Của Tôi <span class="mono muted">(${S.data.team.length}/6)</span></h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn btn-sm nuz-toggle-btn ${S.data.nuzlockeMode ? 'active' : ''}" id="btnTeamNuzlocke" aria-pressed="${!!S.data.nuzlockeMode}">
               ${I.svg('skull', 13)} Nuzlocke: ${S.data.nuzlockeMode ? 'BẬT' : 'Tắt'}
             </button>
-            <button class="btn btn-sm" id="btnTeamSample">${I.svg('zap', 13)} Nạp team mẫu</button>
+            <button class="btn btn-sm" id="btnTeamSample">${I.svg('zap', 13)} Team mẫu</button>
             ${S.data.team.length ? `<button class="btn btn-danger btn-sm" id="btnTeamClear">${I.svg('trash', 13)} Xóa hết</button>` : ''}
           </div>
         </div>
 
         <div class="team-toolbar">
           <div class="search-wrap" style="flex:1;min-width:240px">
-            <label for="teamAddInput" class="small muted" style="display:block;margin-bottom:4px;font-weight:600">Thêm Pokémon (hỗ trợ phím ↑ / ↓ / Enter hoặc kéo thả file .sav)</label>
             <div style="display:flex;gap:8px">
-              <input id="teamAddInput" class="input" placeholder="Gõ tên tiếng Anh (VD: Dewott, Growlithe, Riolu, Sigilyph)..." value="${esc(teamAddQuery)}" autocomplete="off" />
+              <input id="teamAddInput" class="input" aria-label="Thêm Pokémon theo tên tiếng Anh" placeholder="Thêm Pokémon (VD: Dewott, Growlithe, Riolu...) hoặc kéo thả file .sav" value="${esc(teamAddQuery)}" autocomplete="off" />
               <button id="btnTeamApiAdd" class="btn btn-primary" style="white-space:nowrap">${I.svg('plus', 14)} Thêm</button>
             </div>
             <div id="teamAddDropdown" class="autocomplete-list" role="listbox" style="display:none"></div>
           </div>
-          <span class="meta-chip mono" style="align-self:flex-end;min-height:38px">${I.svg('zap', 13)} Level Cap: Lv.${cap}</span>
+          <span class="small muted mono" style="white-space:nowrap">Cap hiện tại: <strong>Lv.${cap}</strong></span>
         </div>
 
         ${S.data.team.length === 0 ? `
@@ -1314,44 +1381,16 @@
                 : [];
 
               const movesDisp = hasRealMoves
-                ? m.moves.map(mv => `${mv.name}${mv.pp !== undefined ? ` (${mv.pp})` : ''}`).join(' • ')
-                : (m.moveNames && m.moveNames.length ? m.moveNames.join(' • ') : '');
+                ? m.moves.map(mv => `${mv.name}${mv.pp !== undefined ? ` (${mv.pp})` : ''}`).join(' · ')
+                : (m.moveNames && m.moveNames.length ? m.moveNames.join(' · ') : '');
 
               const baseStats = (dex && dex.stats) || m.baseStats || null;
               const rs = m.realStats || (baseStats ? SC.calcStats(baseStats, m.level, m.ivs || undefined, m.evs || undefined, m.nature || '', m.id) : null);
               const statNames = ['HP','Atk','Def','SpA','SpD','Spe'];
 
               const hpInfo = m.hiddenPower || (m.ivs && SC.calcHiddenPower ? SC.calcHiddenPower(m.ivs) : null);
-              const hpBadgeHtml = hpInfo && window.W2_TYPE_META[hpInfo.type]
-                ? `<div><strong>Hidden Power:</strong> ${typePill(hpInfo.type, `${hpInfo.power} BP`)}</div>`
-                : '';
-
-              const telemetryHtml = (!m.isEgg && (m.nature || m.ivs || m.evs || m.heldItemName || friendPct !== null || movesDisp || rs)) ? `
-                <div class="sav-telemetry">
-                  <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between">
-                    ${m.nature ? `<span><strong>Nature:</strong> ${esc(m.nature)}</span>` : ''}
-                    ${m.heldItemName ? `<span>${I.svg('briefcase', 12)} <strong>${esc(m.heldItemName)}</strong></span>` : ''}
-                  </div>
-                  ${rs ? `
-                    <div class="real-stats-row mono" data-stats-uid="${m.uid}" title="${m.realStats ? 'Chỉ số thực từ file .sav' : 'Chỉ số ước tính theo Level'}">
-                      ${rs.map((v, i) => `<span>${statNames[i]} <strong>${v}</strong></span>`).join('')}
-                    </div>
-                  ` : ''}
-                  ${m.ivs ? `<div><strong>IVs:</strong> <span class="mono">${m.ivs.join('/')}</span>${m.evs ? ` &nbsp;•&nbsp; <strong>EVs:</strong> <span class="mono">${m.evs.join('/')}</span>` : ''}</div>` : ''}
-                  ${hpBadgeHtml}
-                  ${movesDisp ? `<div><strong>Chiêu (PP):</strong> ${esc(movesDisp)}</div>` : ''}
-                  <div data-stab-warn-uid="${m.uid}">${missingStabTypes.length ? `<div style="color:var(--warn-ink)">${I.svg('alertTriangle', 12)} <strong>Chưa có đòn đánh STAB từ .sav:</strong> ${missingStabTypes.map(t => typePill(t)).join(' ')}</div>` : ''}</div>
-                  ${friendPct !== null ? `
-                    <div>
-                      <div style="display:flex;justify-content:space-between;margin-bottom:3px">
-                        <span>${I.svg('heart', 12)} <strong>Friendship:</strong> <span class="mono">${m.friendship}/255</span></span>
-                        ${isFriendEvo ? `<span style="color:${m.friendship >= 220 ? 'var(--good-ink)' : 'var(--warn-ink)'};font-weight:700">${m.friendship >= 220 ? 'Đủ mốc tiến hóa!' : `Còn ${220 - m.friendship} điểm lên tiến hóa`}</span>` : ''}
-                      </div>
-                      <div class="friend-bar-track"><div class="friend-bar-fill" style="width:${friendPct}%"></div></div>
-                    </div>
-                  ` : ''}
-                </div>
-              ` : '';
+              const pickedMoves = m.moveTypes || [];
+              const isExpanded = expandedTeamUids.has(m.uid);
 
               return `
                 <div class="team-card ${m.fainted ? 'fainted' : ''} ${m.isEgg ? 'is-egg' : ''}" data-uid="${m.uid}">
@@ -1369,10 +1408,12 @@
                           <button class="btn btn-danger btn-sm" data-remove-uid="${m.uid}" aria-label="Xóa ${esc(m.name)} khỏi team">${I.svg('x', 13)}</button>
                         </div>
                       </div>
-                      <div class="pill-row" style="margin-top:5px">
-                        ${m.isEgg ? `<span class="meta-chip" style="color:var(--gold)">${I.svg('egg', 12)} Trứng — bỏ qua khi soi trận</span>` : m.types.map(t => typePill(t)).join('')}
+                      <div class="enemy-meta-row" style="margin-top:4px">
+                        <span class="pill-row">
+                          ${m.isEgg ? `<span class="small" style="color:var(--gold);font-weight:600">Trứng — bỏ qua khi soi trận</span>` : m.types.map(t => typePill(t)).join('')}
+                        </span>
                         <span class="cap-badge-slot" data-cap-uid="${m.uid}">
-                          ${overCap ? `<span class="meta-chip" style="color:var(--danger-ink);border-color:var(--danger-border)">${I.svg('alertTriangle', 12)} Vượt Cap ${cap}</span>` : ''}
+                          ${overCap ? `<span class="small" style="color:var(--danger-ink);font-weight:700">· Vượt Cap ${cap}</span>` : ''}
                         </span>
                       </div>
                     </div>
@@ -1392,14 +1433,50 @@
                       </div>
                     </div>
 
-                    ${telemetryHtml}
+                    ${(m.nature || m.heldItemName || rs || movesDisp || friendPct !== null || missingStabTypes.length) ? `
+                      <div class="sav-telemetry">
+                        ${(m.nature || m.heldItemName) ? `
+                          <div class="small muted">
+                            ${[m.nature ? `Nature: ${m.nature}` : '', m.heldItemName ? `Item: ${m.heldItemName}` : ''].filter(Boolean).map(esc).join(' · ')}
+                          </div>
+                        ` : ''}
+                        ${rs ? `
+                          <div class="real-stats-row mono" data-stats-uid="${m.uid}" title="${m.realStats ? 'Chỉ số thực từ file .sav' : 'Chỉ số ước tính theo Level'}">
+                            ${rs.map((v, i) => `<span>${statNames[i]} <strong>${v}</strong></span>`).join('')}
+                          </div>
+                        ` : ''}
+                        ${movesDisp ? `<div class="small muted"><strong style="color:var(--ink-secondary)">Chiêu:</strong> ${esc(movesDisp)}</div>` : ''}
+                        <div data-stab-warn-uid="${m.uid}">${missingStabTypes.length ? `<div class="small" style="color:var(--warn-ink)"><strong>Chưa có đòn STAB:</strong> ${missingStabTypes.map(t => typePill(t)).join(' ')}</div>` : ''}</div>
+                        ${friendPct !== null && isFriendEvo ? `
+                          <div>
+                            <div style="display:flex;justify-content:space-between;margin-bottom:3px" class="small">
+                              <span class="muted">Friendship <strong class="mono">${m.friendship}/255</strong></span>
+                              <span style="color:${m.friendship >= 220 ? 'var(--good-ink)' : 'var(--warn-ink)'};font-weight:700">${m.friendship >= 220 ? 'Đủ mốc tiến hóa!' : `Còn ${220 - m.friendship} điểm`}</span>
+                            </div>
+                            <div class="friend-bar-track"><div class="friend-bar-fill" style="width:${friendPct}%"></div></div>
+                          </div>
+                        ` : ''}
+                      </div>
+                    ` : ''}
 
-                    <div>
-                      <div class="small muted" style="margin-bottom:5px;font-weight:600">${hasRealMoves ? 'Hệ chiêu phủ thêm (đã lấy chiêu thật từ .sav — bấm để giả lập thêm):' : 'Hệ chiêu phủ thêm ngoài STAB (bấm chọn):'}</div>
-                      <div class="coverage-picker">
+                    <div class="team-card-footer">
+                      <div class="pill-row" data-picked-moves-uid="${m.uid}" style="flex:1;min-width:0">
+                        ${pickedMoves.length
+                          ? pickedMoves.map(t => typePill(t)).join('')
+                          : `<span class="small muted">${hasRealMoves ? 'Đã lấy chiêu từ .sav' : 'Chưa chọn chiêu phủ thêm'}</span>`}
+                      </div>
+                      <button type="button" class="btn-ghost-toggle" data-toggle-card-uid="${m.uid}" aria-expanded="${isExpanded}">
+                        <span>${isExpanded ? 'Thu gọn' : 'Chiêu phủ & Chi tiết'}</span>
+                        ${I.svg('chevronDown', 13, isExpanded ? 'rot-180' : '')}
+                      </button>
+                    </div>
+
+                    <div class="team-card-drawer" data-drawer-uid="${m.uid}" ${isExpanded ? '' : 'hidden'}>
+                      <div class="small muted" style="margin-bottom:6px;font-weight:600">${hasRealMoves ? 'Giả lập thêm hệ chiêu phủ:' : 'Chọn thêm hệ chiêu phủ ngoài STAB:'}</div>
+                      <div class="coverage-picker" style="margin-bottom:10px">
                         ${window.W2_TYPES.map(t => {
                           const isStab = m.types.includes(t);
-                          const isPicked = (m.moveTypes || []).includes(t);
+                          const isPicked = pickedMoves.includes(t);
                           if (isStab && (!hasRealMoves || realMoveAtkTypes.has(t))) return '';
                           const meta = window.W2_TYPE_META[t];
                           return `<button type="button" class="type-pill type-pill-btn ${isPicked ? 'selected' : ''}"
@@ -1408,11 +1485,21 @@
                             data-toggle-move-uid="${m.uid}" data-move-type="${t}">${esc(meta.vi)}</button>`;
                         }).join('')}
                       </div>
-                    </div>
 
-                    <div class="evo-tip-box">
-                      ${dex.evo ? `<div><strong>${I.svg('dna', 13)} Tiến hóa:</strong> ${esc(dex.evo)}</div>` : ''}
-                      ${dex.build ? `<div style="margin-top:4px"><strong>${I.svg('lightbulb', 13)} Build W2:</strong> ${esc(dex.build)}</div>` : ''}
+                      ${(m.ivs || m.evs || hpInfo || (friendPct !== null && !isFriendEvo)) ? `
+                        <div class="small muted" style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px">
+                          ${m.ivs ? `<div><strong>IVs:</strong> <span class="mono">${m.ivs.join('/')}</span>${m.evs ? ` · <strong>EVs:</strong> <span class="mono">${m.evs.join('/')}</span>` : ''}</div>` : ''}
+                          ${hpInfo && window.W2_TYPE_META[hpInfo.type] ? `<div><strong>Hidden Power:</strong> ${typePill(hpInfo.type, `${hpInfo.power} BP`)}</div>` : ''}
+                          ${friendPct !== null && !isFriendEvo ? `<div><strong>Friendship:</strong> <span class="mono">${m.friendship}/255</span></div>` : ''}
+                        </div>
+                      ` : ''}
+
+                      ${(dex.evo || dex.build) ? `
+                        <div class="evo-tip-box">
+                          ${dex.evo ? `<div><strong>Tiến hóa:</strong> ${esc(dex.evo)}</div>` : ''}
+                          ${dex.build ? `<div style="margin-top:4px"><strong>Build W2:</strong> ${esc(dex.build)}</div>` : ''}
+                        </div>
+                      ` : ''}
                     </div>
                   ` : ''}
                 </div>
@@ -1422,8 +1509,21 @@
         `}
       </div>
 
-      <div id="teamAnalyticsSlot">${renderTeamAnalyticsHtml()}</div>
-      ${renderPcBoxSectionHtml()}
+      ${hasPcBox ? `
+        <div class="battle-toolbar" style="margin-bottom:12px">
+          <div class="mode-switch" role="group" aria-label="Phân tích đội hình hoặc PC Box">
+            <button class="mode-btn ${teamSub === 'analytics' ? 'active' : ''}" data-team-sub="analytics" aria-pressed="${teamSub === 'analytics'}">
+              ${I.svg('shield', 14)} Phân tích hệ &amp; Cố vấn
+            </button>
+            <button class="mode-btn ${teamSub === 'pcbox' ? 'active' : ''}" data-team-sub="pcbox" aria-pressed="${teamSub === 'pcbox'}">
+              ${I.svg('box', 14)} PC Box (${S.data.pcBox.length})
+            </button>
+          </div>
+        </div>
+      ` : ''}
+
+      <div id="teamAnalyticsSlot" ${teamSub === 'pcbox' ? 'hidden' : ''}>${renderTeamAnalyticsHtml()}</div>
+      ${hasPcBox && teamSub === 'pcbox' ? renderPcBoxSectionHtml() : ''}
     `;
   }
 
@@ -1433,166 +1533,8 @@
     if (slot) slot.innerHTML = renderTeamAnalyticsHtml();
   }
 
-  function bindTeamEvents() {
-    const btnNuz = document.getElementById('btnTeamNuzlocke');
-    if (btnNuz) btnNuz.addEventListener('click', () => {
-      S.data.nuzlockeMode = !S.data.nuzlockeMode;
-      S.save();
-      toast(S.data.nuzlockeMode ? 'Đã BẬT chế độ Nuzlocke (1 lần bắt/khu vực + đánh dấu Ngất)!' : 'Đã tắt chế độ Nuzlocke.');
-      render();
-    });
-
-    const btnSample = document.getElementById('btnTeamSample');
-    if (btnSample) btnSample.addEventListener('click', () => {
-      S.loadSampleTeam();
-      toast('Đã nạp team mẫu White 2!');
-      render();
-    });
-
-    // 2-Step Inline Confirm (replaces window.confirm!)
-    const btnClear = document.getElementById('btnTeamClear');
-    if (btnClear) {
-      btnClear.addEventListener('click', () => {
-        if (btnClear.dataset.armed === '1') {
-          clearTimeout(clearArmedTimer);
-          S.data.team = [];
-          S.data.trainerMeta = null;
-          S.data.pcBox = [];
-          S.save();
-          toast('Đã xóa toàn bộ đội hình hiện tại.');
-          render();
-        } else {
-          btnClear.dataset.armed = '1';
-          btnClear.classList.add('btn-confirm-arm');
-          btnClear.innerHTML = `${I.svg('alertTriangle', 13)} Bấm lại để xác nhận xóa?`;
-          clearTimeout(clearArmedTimer);
-          clearArmedTimer = setTimeout(() => {
-            btnClear.dataset.armed = '0';
-            btnClear.classList.remove('btn-confirm-arm');
-            btnClear.innerHTML = `${I.svg('trash', 13)} Xóa hết`;
-          }, 4000);
-        }
-      });
-    }
-
-    const input = document.getElementById('teamAddInput');
-    const dd = document.getElementById('teamAddDropdown');
-    attachAutocomplete(
-      input,
-      dd,
-      (name) => {
-        const p = DB.findLocal(name);
-        if (p) {
-          const res = S.addToTeam(p);
-          teamAddQuery = '';
-          toast(res.ok ? `Đã thêm ${p.name} vào Team!` : res.msg);
-          render();
-        }
-      },
-      (q) => doTeamApiAdd(q),
-      'Tìm & thêm'
-    );
-
-    const btnAdd = document.getElementById('btnTeamApiAdd');
-    if (btnAdd) btnAdd.addEventListener('click', () => doTeamApiAdd(document.getElementById('teamAddInput')?.value || ''));
-
-    document.querySelectorAll('[data-remove-uid]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        S.removeTeamMember(btn.dataset.removeUid);
-        render();
-      });
-    });
-
-    // Partial update for Fainted (Nuzlocke) — zero sprite flicker!
-    document.querySelectorAll('[data-faint-uid]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const uid = btn.dataset.faintUid;
-        S.toggleFainted(uid);
-        const m = S.data.team.find(x => x.uid === uid);
-        const card = btn.closest('.team-card');
-        if (card && m) {
-          card.classList.toggle('fainted', !!m.fainted);
-          btn.classList.toggle('btn-danger', !!m.fainted);
-          btn.setAttribute('aria-pressed', String(!!m.fainted));
-          btn.innerHTML = `${I.svg('skull', 12)} ${m.fainted ? 'RIP' : 'Ngất'}`;
-        }
-        refreshTeamAnalyticsPartial();
-      });
-    });
-
-    // Partial update for Level — zero sprite flicker, preserves scroll & updates 6 stats live!
-    const statNames = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
-    const applyLevelPartial = (inp, clampInput) => {
-      const uid = inp.dataset.levelUid;
-      const raw = Number(inp.value);
-      if (!clampInput && (inp.value.trim() === '' || Number.isNaN(raw) || raw < 1 || raw > 100)) return;
-      const lv = Math.max(1, Math.min(100, Math.round(raw) || 1));
-      if (clampInput) inp.value = lv;
-      S.updateTeamMember(uid, { level: lv, realStats: null });
-      const m = S.data.team.find(x => x.uid === uid);
-      const cap = S.getCurrentStageCap();
-      const capSlot = document.querySelector(`[data-cap-uid="${uid}"]`);
-      if (capSlot) {
-        capSlot.innerHTML = lv > cap
-          ? `<span class="meta-chip" style="color:var(--danger-ink);border-color:var(--danger-border)">${I.svg('alertTriangle', 12)} Vượt Cap ${cap}</span>`
-          : '';
-      }
-      const statsSlot = document.querySelector(`[data-stats-uid="${uid}"]`);
-      if (statsSlot && m) {
-        const dex = DB.findLocal(m.name) || DB.findLocal(String(m.id)) || {};
-        const baseStats = dex.stats || m.baseStats || null;
-        if (baseStats) {
-          const newStats = SC.calcStats(baseStats, lv, m.ivs || undefined, m.evs || undefined, m.nature || '', m.id);
-          if (newStats) {
-            statsSlot.title = 'Chỉ số ước tính theo Level';
-            statsSlot.innerHTML = newStats.map((v, i) => `<span>${statNames[i]} <strong>${v}</strong></span>`).join('');
-          }
-        }
-      }
-      refreshTeamAnalyticsPartial();
-    };
-    document.querySelectorAll('[data-level-uid]').forEach(inp => {
-      inp.addEventListener('input', () => applyLevelPartial(inp, false));
-      inp.addEventListener('change', () => applyLevelPartial(inp, true));
-    });
-
-    // Partial update for Ability — zero sprite flicker!
-    document.querySelectorAll('[data-ability-uid]').forEach(sel => {
-      sel.addEventListener('change', () => {
-        S.updateTeamMember(sel.dataset.abilityUid, { ability: sel.value });
-        refreshTeamAnalyticsPartial();
-      });
-    });
-
-    // Partial update for Coverage Move pills — zero sprite flicker!
-    document.querySelectorAll('[data-toggle-move-uid]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const uid = btn.dataset.toggleMoveUid;
-        const mt = btn.dataset.moveType;
-        const m = S.data.team.find(x => x.uid === uid);
-        if (!m) return;
-        const cur = new Set(m.moveTypes || []);
-        const added = !cur.has(mt);
-        if (added) cur.add(mt);
-        else cur.delete(mt);
-        S.updateTeamMember(uid, { moveTypes: [...cur] });
-        btn.classList.toggle('selected', added);
-        btn.setAttribute('aria-pressed', String(added));
-        const updatedMon = S.data.team.find(x => x.uid === uid);
-        const stabWarnSlot = document.querySelector(`[data-stab-warn-uid="${uid}"]`);
-        if (stabWarnSlot && updatedMon && Array.isArray(updatedMon.moves) && updatedMon.moves.length > 0) {
-          const atkSet = new Set(TC.getActualAttackTypes(updatedMon).types);
-          const missing = (updatedMon.types || []).filter(t => !atkSet.has(t));
-          stabWarnSlot.innerHTML = missing.length
-            ? `<div style="color:var(--warn-ink)">${I.svg('alertTriangle', 12)} <strong>Chưa có đòn đánh STAB từ .sav:</strong> ${missing.map(t => typePill(t)).join(' ')}</div>`
-            : '';
-        }
-        refreshTeamAnalyticsPartial();
-      });
-    });
-
-    // Add from PC Box (supports PokéAPI fetch on demand if not in local list)
-    document.querySelectorAll('[data-pcbox-add]').forEach(btn => {
+  function bindPcBoxGridEvents() {
+    document.querySelectorAll('#pcBoxGridSlot [data-pcbox-add]').forEach(btn => {
       btn.addEventListener('click', async () => {
         const idx = Number(btn.dataset.pcboxAdd);
         const bm = S.data.pcBox[idx];
@@ -1632,6 +1574,215 @@
         if (res.ok) render();
       });
     });
+  }
+
+  function refreshPcBoxGridOnly() {
+    const slot = document.getElementById('pcBoxGridSlot');
+    if (slot) {
+      slot.innerHTML = renderPcBoxCardsHtml();
+      bindPcBoxGridEvents();
+    }
+  }
+
+  function bindTeamEvents() {
+    const btnNuz = document.getElementById('btnTeamNuzlocke');
+    if (btnNuz) btnNuz.addEventListener('click', () => {
+      S.data.nuzlockeMode = !S.data.nuzlockeMode;
+      S.save();
+      toast(S.data.nuzlockeMode ? 'Đã BẬT chế độ Nuzlocke (1 lần bắt/khu vực + đánh dấu Ngất)!' : 'Đã tắt chế độ Nuzlocke.');
+      render();
+    });
+
+    const btnSample = document.getElementById('btnTeamSample');
+    if (btnSample) btnSample.addEventListener('click', () => {
+      S.loadSampleTeam();
+      toast('Đã nạp team mẫu White 2!');
+      render();
+    });
+
+    const btnClear = document.getElementById('btnTeamClear');
+    if (btnClear) {
+      btnClear.addEventListener('click', () => {
+        if (btnClear.dataset.armed === '1') {
+          clearTimeout(clearArmedTimer);
+          S.data.team = [];
+          S.data.trainerMeta = null;
+          S.data.pcBox = [];
+          S.save();
+          toast('Đã xóa toàn bộ đội hình hiện tại.');
+          render();
+        } else {
+          btnClear.dataset.armed = '1';
+          btnClear.classList.add('btn-confirm-arm');
+          btnClear.innerHTML = `${I.svg('alertTriangle', 13)} Bấm lại để xóa?`;
+          clearTimeout(clearArmedTimer);
+          clearArmedTimer = setTimeout(() => {
+            btnClear.dataset.armed = '0';
+            btnClear.classList.remove('btn-confirm-arm');
+            btnClear.innerHTML = `${I.svg('trash', 13)} Xóa hết`;
+          }, 4000);
+        }
+      });
+    }
+
+    document.querySelectorAll('[data-team-sub]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        S.data.activeTeamSubtab = btn.dataset.teamSub;
+        S.save();
+        render();
+      });
+    });
+
+    const input = document.getElementById('teamAddInput');
+    const dd = document.getElementById('teamAddDropdown');
+    attachAutocomplete(
+      input,
+      dd,
+      (name) => {
+        const p = DB.findLocal(name);
+        if (p) {
+          const res = S.addToTeam(p);
+          teamAddQuery = '';
+          toast(res.ok ? `Đã thêm ${p.name} vào Team!` : res.msg);
+          render();
+        }
+      },
+      (q) => doTeamApiAdd(q),
+      'Tìm & thêm'
+    );
+
+    const btnAdd = document.getElementById('btnTeamApiAdd');
+    if (btnAdd) btnAdd.addEventListener('click', () => doTeamApiAdd(document.getElementById('teamAddInput')?.value || ''));
+
+    document.querySelectorAll('[data-remove-uid]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        expandedTeamUids.delete(btn.dataset.removeUid);
+        S.removeTeamMember(btn.dataset.removeUid);
+        render();
+      });
+    });
+
+    document.querySelectorAll('[data-toggle-card-uid]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const uid = btn.dataset.toggleCardUid;
+        const drawer = document.querySelector(`[data-drawer-uid="${uid}"]`);
+        if (!drawer) return;
+        const willOpen = drawer.hidden;
+        drawer.hidden = !willOpen;
+        if (willOpen) expandedTeamUids.add(uid);
+        else expandedTeamUids.delete(uid);
+        btn.setAttribute('aria-expanded', String(willOpen));
+        btn.innerHTML = `<span>${willOpen ? 'Thu gọn' : 'Chiêu phủ & Chi tiết'}</span> ${I.svg('chevronDown', 13, willOpen ? 'rot-180' : '')}`;
+      });
+    });
+
+    document.querySelectorAll('[data-faint-uid]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const uid = btn.dataset.faintUid;
+        S.toggleFainted(uid);
+        const m = S.data.team.find(x => x.uid === uid);
+        const card = btn.closest('.team-card');
+        if (card && m) {
+          card.classList.toggle('fainted', !!m.fainted);
+          btn.classList.toggle('btn-danger', !!m.fainted);
+          btn.setAttribute('aria-pressed', String(!!m.fainted));
+          btn.innerHTML = `${I.svg('skull', 12)} ${m.fainted ? 'RIP' : 'Ngất'}`;
+        }
+        refreshTeamAnalyticsPartial();
+      });
+    });
+
+    const statNames = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
+    const applyLevelPartial = (inp, clampInput) => {
+      const uid = inp.dataset.levelUid;
+      const raw = Number(inp.value);
+      if (!clampInput && (inp.value.trim() === '' || Number.isNaN(raw) || raw < 1 || raw > 100)) return;
+      const lv = Math.max(1, Math.min(100, Math.round(raw) || 1));
+      if (clampInput) inp.value = lv;
+      S.updateTeamMember(uid, { level: lv, realStats: null });
+      const m = S.data.team.find(x => x.uid === uid);
+      const cap = S.getCurrentStageCap();
+      const capSlot = document.querySelector(`[data-cap-uid="${uid}"]`);
+      if (capSlot) {
+        capSlot.innerHTML = lv > cap
+          ? `<span class="small" style="color:var(--danger-ink);font-weight:700">· Vượt Cap ${cap}</span>`
+          : '';
+      }
+      const statsSlot = document.querySelector(`[data-stats-uid="${uid}"]`);
+      if (statsSlot && m) {
+        const dex = DB.findLocal(m.name) || DB.findLocal(String(m.id)) || {};
+        const baseStats = dex.stats || m.baseStats || null;
+        if (baseStats) {
+          const newStats = SC.calcStats(baseStats, lv, m.ivs || undefined, m.evs || undefined, m.nature || '', m.id);
+          if (newStats) {
+            statsSlot.title = 'Chỉ số ước tính theo Level';
+            statsSlot.innerHTML = newStats.map((v, i) => `<span>${statNames[i]} <strong>${v}</strong></span>`).join('');
+          }
+        }
+      }
+      refreshTeamAnalyticsPartial();
+    };
+    document.querySelectorAll('[data-level-uid]').forEach(inp => {
+      inp.addEventListener('input', () => applyLevelPartial(inp, false));
+      inp.addEventListener('change', () => applyLevelPartial(inp, true));
+    });
+
+    document.querySelectorAll('[data-ability-uid]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        S.updateTeamMember(sel.dataset.abilityUid, { ability: sel.value });
+        refreshTeamAnalyticsPartial();
+      });
+    });
+
+    document.querySelectorAll('[data-toggle-move-uid]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const uid = btn.dataset.toggleMoveUid;
+        const mt = btn.dataset.moveType;
+        const m = S.data.team.find(x => x.uid === uid);
+        if (!m) return;
+        const cur = new Set(m.moveTypes || []);
+        const added = !cur.has(mt);
+        if (added) cur.add(mt);
+        else cur.delete(mt);
+        S.updateTeamMember(uid, { moveTypes: [...cur] });
+        btn.classList.toggle('selected', added);
+        btn.setAttribute('aria-pressed', String(added));
+        const updatedMon = S.data.team.find(x => x.uid === uid);
+        const hasReal = Array.isArray(updatedMon?.moves) && updatedMon.moves.length > 0;
+        const pickedSlot = document.querySelector(`[data-picked-moves-uid="${uid}"]`);
+        if (pickedSlot && updatedMon) {
+          const picked = updatedMon.moveTypes || [];
+          pickedSlot.innerHTML = picked.length
+            ? picked.map(t => typePill(t)).join('')
+            : `<span class="small muted">${hasReal ? 'Đã lấy chiêu từ .sav' : 'Chưa chọn chiêu phủ thêm'}</span>`;
+        }
+        const stabWarnSlot = document.querySelector(`[data-stab-warn-uid="${uid}"]`);
+        if (stabWarnSlot && updatedMon && hasReal) {
+          const atkSet = new Set(TC.getActualAttackTypes(updatedMon).types);
+          const missing = (updatedMon.types || []).filter(t => !atkSet.has(t));
+          stabWarnSlot.innerHTML = missing.length
+            ? `<div class="small" style="color:var(--warn-ink)"><strong>Chưa có đòn STAB:</strong> ${missing.map(t => typePill(t)).join(' ')}</div>`
+            : '';
+        }
+        refreshTeamAnalyticsPartial();
+      });
+    });
+
+    const pcSearchEl = document.getElementById('pcBoxSearchInput');
+    if (pcSearchEl) {
+      pcSearchEl.addEventListener('input', () => {
+        pcBoxSearch = pcSearchEl.value;
+        refreshPcBoxGridOnly();
+      });
+    }
+    const pcFilterEl = document.getElementById('pcBoxFilterSelect');
+    if (pcFilterEl) {
+      pcFilterEl.addEventListener('change', () => {
+        pcBoxFilter = pcFilterEl.value;
+        refreshPcBoxGridOnly();
+      });
+    }
+    bindPcBoxGridEvents();
   }
 
   async function doTeamApiAdd(query) {
@@ -1691,17 +1842,16 @@
                   <strong style="font-family:var(--font-heading);font-size:15px">${esc(e.name)}</strong>
                   <span class="lvl-badge">Lv.${esc(e.level)}</span>
                 </div>
-                <div class="area-tag">${I.svg('mapPin', 12)} ${esc(e.area)} <span class="muted">• ${esc(e.rate)}</span></div>
-                <div class="pill-row" style="margin-bottom:6px">
-                  ${e.types.map(t => typePill(t)).join('')}
-                  <span class="meta-chip mono">${esc(stInfo ? stInfo.short : '')}</span>
-                  ${S.data.nuzlockeMode ? `<span class="meta-chip">Khu: ${esc(zone)}</span>` : ''}
-                  ${isNuzLocked ? `<span class="meta-chip" style="color:var(--danger-ink)">${I.svg('lock', 11)} Đã dùng lượt bắt khu này</span>` : ''}
+                <div class="area-tag">${esc(e.area)} <span class="muted">· ${esc(e.rate)}${stInfo ? ` · ${esc(stInfo.short)}` : ''}</span></div>
+                <div class="enemy-meta-row" style="margin-bottom:6px">
+                  <span class="pill-row">${e.types.map(t => typePill(t)).join('')}</span>
+                  ${S.data.nuzlockeMode ? `<span class="small muted">Khu: ${esc(zone)}</span>` : ''}
+                  ${isNuzLocked ? `<span class="small" style="color:var(--danger-ink);font-weight:600">· Đã bắt ở khu này</span>` : ''}
                 </div>
                 <div class="small muted" style="margin-bottom:9px">${esc(e.note)}</div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
                   <button class="btn btn-sm ${isCaught ? 'btn-primary' : ''}" data-toggle-caught="${esc(key)}" data-area="${esc(e.area)}" aria-pressed="${isCaught}" ${isNuzLocked ? 'disabled title="Nuzlocke: Bỏ tích con đã bắt ở khu vực này trước nếu muốn đổi"' : ''}>
-                    ${I.svg(isCaught ? 'checkCircle' : (isNuzLocked ? 'lock' : 'circle'), 13)} ${isCaught ? 'Đã bắt' : (isNuzLocked ? 'Khóa (Nuzlocke)' : 'Đánh dấu bắt')}
+                    ${I.svg(isCaught ? 'checkCircle' : (isNuzLocked ? 'lock' : 'circle'), 13)} ${isCaught ? 'Đã bắt' : (isNuzLocked ? 'Khóa' : 'Đánh dấu bắt')}
                   </button>
                   <button class="btn btn-sm" data-enc-add="${esc(e.name)}">${I.svg('plus', 13)} Vào Team</button>
                 </div>
@@ -1723,37 +1873,26 @@
     return `
       <div class="panel filter-bar">
         <div class="panel-header" style="margin-bottom:0">
-          <h2 class="panel-title">${I.svg('compass', 16)} Tìm Pokémon Đáng Bắt (Chuẩn Bản White 2)</h2>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <h2 class="panel-title">${I.svg('compass', 16)} Tìm Pokémon White 2</h2>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <span class="small muted mono" id="caughtCounterSlot">Đã bắt: <strong>${caughtCount}</strong></span>
             <button class="btn btn-sm nuz-toggle-btn ${S.data.nuzlockeMode ? 'active' : ''}" id="btnRouteNuzlocke" aria-pressed="${!!S.data.nuzlockeMode}">
-              ${I.svg('skull', 13)} Nuzlocke (1 con/khu): ${S.data.nuzlockeMode ? 'BẬT' : 'Tắt'}
+              ${I.svg('skull', 13)} Nuzlocke: ${S.data.nuzlockeMode ? 'BẬT' : 'Tắt'}
             </button>
-            <span class="meta-chip mono" id="caughtCounterSlot">${I.svg('checkCircle', 13)} Đã đánh dấu: ${caughtCount}</span>
           </div>
         </div>
 
-        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+        <div class="inline-filters">
           <div class="mode-switch" role="group" aria-label="Phạm vi tuyến đường">
-            <button class="mode-btn ${scope === 'upto' ? 'active' : ''}" data-scope="upto" aria-pressed="${scope === 'upto'}">Từ đầu → ${esc(curStageShort)}</button>
-            <button class="mode-btn ${scope === 'exact' ? 'active' : ''}" data-scope="exact" aria-pressed="${scope === 'exact'}">Mới mở (${esc(curStageShort)})</button>
-            <button class="mode-btn ${scope === 'all' ? 'active' : ''}" data-scope="all" aria-pressed="${scope === 'all'}">Toàn bộ game</button>
+            <button class="mode-btn ${scope === 'upto' ? 'active' : ''}" data-scope="upto" aria-pressed="${scope === 'upto'}">Đến ${esc(curStageShort)}</button>
+            <button class="mode-btn ${scope === 'exact' ? 'active' : ''}" data-scope="exact" aria-pressed="${scope === 'exact'}">Mới mở</button>
+            <button class="mode-btn ${scope === 'all' ? 'active' : ''}" data-scope="all" aria-pressed="${scope === 'all'}">Tất cả</button>
           </div>
-          <div style="flex:1;min-width:200px;max-width:300px">
-            <input id="routeSearchInput" class="input" aria-label="Lọc theo tên Pokémon hoặc khu vực" placeholder="Lọc theo tên / khu vực (không chớp trang)..." value="${esc(S.data.routeSearch)}" />
-          </div>
-        </div>
-
-        <div>
-          <div class="small muted" style="margin-bottom:6px;font-weight:600">Lọc nhanh theo Hệ (17 hệ Gen 5):</div>
-          <div class="pill-row">
-            <button class="btn btn-sm ${fType === 'all' ? 'btn-primary' : ''}" data-route-type="all" aria-pressed="${fType === 'all'}">Tất cả hệ</button>
-            ${window.W2_TYPES.map(t => {
-              const meta = window.W2_TYPE_META[t];
-              return `<button class="type-pill type-pill-btn ${fType === t ? 'selected' : ''}"
-                aria-pressed="${fType === t}"
-                style="background:${meta.bg};color:${meta.text}" data-route-type="${t}">${esc(meta.vi)}</button>`;
-            }).join('')}
-          </div>
+          <select id="routeTypeSelect" class="select select-compact" aria-label="Lọc theo Hệ">
+            <option value="all" ${fType === 'all' ? 'selected' : ''}>Tất cả 17 hệ</option>
+            ${window.W2_TYPES.map(t => `<option value="${t}" ${fType === t ? 'selected' : ''}>Hệ ${esc(window.W2_TYPE_META[t].vi)}</option>`).join('')}
+          </select>
+          <input id="routeSearchInput" class="input input-compact" style="flex:1;min-width:180px" aria-label="Lọc theo tên Pokémon hoặc khu vực" placeholder="Tìm theo tên hoặc khu vực..." value="${esc(S.data.routeSearch)}" />
         </div>
       </div>
 
@@ -1769,7 +1908,7 @@
     }
     const counter = document.getElementById('caughtCounterSlot');
     if (counter) {
-      counter.innerHTML = `${I.svg('checkCircle', 13)} Đã đánh dấu: ${Object.keys(S.data.caughtKeys).length}`;
+      counter.innerHTML = `Đã bắt: <strong>${Object.keys(S.data.caughtKeys).length}</strong>`;
     }
   }
 
@@ -1818,22 +1957,15 @@
       });
     });
 
-    document.querySelectorAll('[data-route-type]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        S.data.routeFilterType = btn.dataset.routeType;
+    const routeTypeSel = document.getElementById('routeTypeSelect');
+    if (routeTypeSel) {
+      routeTypeSel.addEventListener('change', () => {
+        S.data.routeFilterType = routeTypeSel.value;
         S.save();
-        document.querySelectorAll('[data-route-type]').forEach(b => {
-          const isAll = b.dataset.routeType === 'all';
-          const act = b.dataset.routeType === S.data.routeFilterType;
-          if (isAll) b.classList.toggle('btn-primary', act);
-          else b.classList.toggle('selected', act);
-          b.setAttribute('aria-pressed', String(act));
-        });
         refreshRoutesGridOnly();
       });
-    });
+    }
 
-    // Partial update on search input: focus & scroll NEVER jump!
     const inp = document.getElementById('routeSearchInput');
     if (inp) {
       inp.addEventListener('input', () => {
@@ -1925,21 +2057,18 @@
       body = `
         <div class="panel">
           <div class="panel-header">
-            <h3 class="panel-title">${I.svg('disc', 16)} TM &amp; HM Cốt Lõi Của Pokémon White 2 (${tms.length})</h3>
-            <div class="mode-switch">
-              <button class="mode-btn ${guideTmScope === 'all' ? 'active' : ''}" data-tm-scope="all">Tất cả</button>
-              <button class="mode-btn ${guideTmScope === 'unlocked' ? 'active' : ''}" data-tm-scope="unlocked">Lấy được ngay (≤ Stage ${curStage})</button>
-              <button class="mode-btn ${guideTmScope === 'postgame' ? 'active' : ''}" data-tm-scope="postgame">Post-game</button>
+            <h3 class="panel-title">${I.svg('disc', 16)} TM &amp; HM Cốt Lõi (${tms.length})</h3>
+            <div class="inline-filters">
+              <div class="mode-switch">
+                <button class="mode-btn ${guideTmScope === 'all' ? 'active' : ''}" data-tm-scope="all">Tất cả</button>
+                <button class="mode-btn ${guideTmScope === 'unlocked' ? 'active' : ''}" data-tm-scope="unlocked">≤ Stage ${curStage}</button>
+                <button class="mode-btn ${guideTmScope === 'postgame' ? 'active' : ''}" data-tm-scope="postgame">Post-game</button>
+              </div>
+              <select id="guideTmTypeSelect" class="select select-compact" aria-label="Lọc TM theo Hệ">
+                <option value="all" ${guideTmType === 'all' ? 'selected' : ''}>Tất cả hệ</option>
+                ${window.W2_TYPES.map(t => `<option value="${t}" ${guideTmType === t ? 'selected' : ''}>Hệ ${esc(window.W2_TYPE_META[t].vi)}</option>`).join('')}
+              </select>
             </div>
-          </div>
-
-          <div class="pill-row" style="margin-bottom:14px">
-            <button class="btn btn-sm ${guideTmType === 'all' ? 'btn-primary' : ''}" data-tm-type="all">Tất cả hệ</button>
-            ${window.W2_TYPES.map(t => {
-              const meta = window.W2_TYPE_META[t];
-              return `<button class="type-pill type-pill-btn ${guideTmType === t ? 'selected' : ''}"
-                style="background:${meta.bg};color:${meta.text}" data-tm-type="${t}">${esc(meta.vi)}</button>`;
-            }).join('')}
           </div>
 
           <div class="two-col-grid">
@@ -1953,15 +2082,13 @@
                       <span class="lvl-badge">${esc(tm.code)}</span>
                       <strong style="font-family:var(--font-heading)">${esc(tm.move)}</strong>
                     </div>
-                    <span class="meta-chip" style="color:${unlocked ? 'var(--good-ink)' : 'var(--ink-muted)'}">
-                      ${I.svg(unlocked ? 'checkCircle' : 'lock', 12)}
+                    <span class="small" style="font-weight:600;color:${unlocked ? 'var(--good-ink)' : 'var(--ink-muted)'}">
                       ${unlocked ? 'Lấy được rồi' : (isPost ? 'Post-game' : `Từ Stage ${tm.stage}`)}
                     </span>
                   </div>
-                  <div class="pill-row" style="margin-bottom:6px">
+                  <div class="enemy-meta-row" style="margin-bottom:6px">
                     ${typePill(tm.type)}
-                    <span class="meta-chip">${esc(tm.cat)}</span>
-                    <span class="meta-chip mono">BP: ${esc(tm.power)}</span>
+                    <span class="small muted">${esc(tm.cat)} · <span class="mono">BP ${esc(tm.power)}</span></span>
                   </div>
                   <div class="small" style="margin-bottom:4px"><strong>Vị trí:</strong> ${esc(tm.where)}</div>
                   <div class="small muted"><strong>Hợp với:</strong> ${esc(tm.bestFor)}</div>
@@ -1977,24 +2104,23 @@
       body = `
         <div class="panel">
           <div class="panel-header">
-            <h3 class="panel-title">${I.svg('gem', 16)} Vật Phẩm Quan Trọng &amp; Đá Tiến Hóa (White 2)</h3>
+            <h3 class="panel-title">${I.svg('gem', 16)} Đá Tiến Hóa &amp; Vật Phẩm</h3>
           </div>
-          <div class="pill-row" style="margin-bottom:14px">
-            ${cats.map(c => `<button class="btn btn-sm ${guideItemFilter === c ? 'btn-primary' : ''}" data-item-cat="${esc(c)}" aria-pressed="${guideItemFilter === c}">${c === 'all' ? 'Tất cả' : esc(c)}</button>`).join('')}
+          <div class="boss-group-tabs" style="margin-bottom:14px">
+            ${cats.map(c => `<button class="filter-tab ${guideItemFilter === c ? 'active' : ''}" data-item-cat="${esc(c)}" aria-pressed="${guideItemFilter === c}">${c === 'all' ? 'Tất cả' : esc(c)}</button>`).join('')}
           </div>
           <div class="two-col-grid">
             ${items.map(it => {
               const unlocked = it.stage <= curStage;
               return `
                 <div class="item-card">
-                  <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:5px">
+                  <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px">
                     <strong style="font-family:var(--font-heading)">${esc(it.name)}</strong>
-                    <span class="meta-chip" style="color:${unlocked ? 'var(--good-ink)' : 'var(--ink-muted)'}">
-                      ${I.svg(unlocked ? 'checkCircle' : 'lock', 12)}
+                    <span class="small" style="font-weight:600;color:${unlocked ? 'var(--good-ink)' : 'var(--ink-muted)'}">
                       ${unlocked ? 'Lấy được rồi' : `Từ Stage ${it.stage}`}
                     </span>
                   </div>
-                  <div class="small muted" style="margin-bottom:5px">Phân loại: ${esc(it.type)}</div>
+                  <div class="small muted" style="margin-bottom:5px">${esc(it.type)}</div>
                   <div class="small">${esc(it.where)}</div>
                 </div>
               `;
@@ -2005,7 +2131,7 @@
     } else {
       body = `
         <div class="strategy-box">
-          <strong>${I.svg('gem', 14)} Mẹo farm Shard nhanh trong White 2:</strong> Chạy qua lại trong hang (Relic Passage, Chargestone Cave, Reversal Mountain) rồi chạy vào <strong>Đám Bụi (Dust Cloud)</strong> để nhặt ngẫu nhiên Red / Blue / Yellow / Green Shard và Đá tiến hóa, hoặc dùng Dowsing Machine rà vật phẩm ẩn.
+          <strong>Mẹo farm Shard nhanh trong White 2:</strong> Chạy qua lại trong hang (Relic Passage, Chargestone Cave, Reversal Mountain) rồi chạy vào <strong>Đám Bụi (Dust Cloud)</strong> để nhặt Red / Blue / Yellow / Green Shard và Đá tiến hóa, hoặc dùng Dowsing Machine rà vật phẩm ẩn.
         </div>
         <div class="two-col-grid">
           ${window.W2_MOVE_TUTORS.map(tut => `
@@ -2014,7 +2140,7 @@
                 <h3 class="panel-title">${I.svg('gradCap', 16)} ${esc(tut.city)}</h3>
                 <span class="type-pill" style="background:${tut.shardColor};color:#fff">${esc(tut.shard)}</span>
               </div>
-              <div class="small muted" style="margin-bottom:10px">${I.svg('mapPin', 12)} ${esc(tut.where)}</div>
+              <div class="small muted" style="margin-bottom:10px">${esc(tut.where)}</div>
               ${tut.highlights.map(h => `
                 <div class="tutor-move-row">
                   <div>
@@ -2031,19 +2157,21 @@
     }
 
     return `
-      <div class="subtab-bar" role="group" aria-label="Mục tra cứu">
-        <button class="btn ${sub === 'typechart' ? 'btn-primary' : ''}" data-guide-sub="typechart" aria-pressed="${sub === 'typechart'}">
-          ${I.svg('grid', 14)} Bảng Hệ Gen 5
-        </button>
-        <button class="btn ${sub === 'tms' ? 'btn-primary' : ''}" data-guide-sub="tms" aria-pressed="${sub === 'tms'}">
-          ${I.svg('disc', 14)} TM / HM Cốt Lõi
-        </button>
-        <button class="btn ${sub === 'items' ? 'btn-primary' : ''}" data-guide-sub="items" aria-pressed="${sub === 'items'}">
-          ${I.svg('gem', 14)} Đá Tiến Hóa &amp; Vật Phẩm
-        </button>
-        <button class="btn ${sub === 'tutors' ? 'btn-primary' : ''}" data-guide-sub="tutors" aria-pressed="${sub === 'tutors'}">
-          ${I.svg('gradCap', 14)} Move Tutor Đổi Shard
-        </button>
+      <div class="battle-toolbar" style="margin-bottom:14px">
+        <div class="mode-switch" role="group" aria-label="Mục tra cứu">
+          <button class="mode-btn ${sub === 'typechart' ? 'active' : ''}" data-guide-sub="typechart" aria-pressed="${sub === 'typechart'}">
+            ${I.svg('grid', 14)} Bảng Hệ Gen 5
+          </button>
+          <button class="mode-btn ${sub === 'tms' ? 'active' : ''}" data-guide-sub="tms" aria-pressed="${sub === 'tms'}">
+            ${I.svg('disc', 14)} TM / HM
+          </button>
+          <button class="mode-btn ${sub === 'items' ? 'active' : ''}" data-guide-sub="items" aria-pressed="${sub === 'items'}">
+            ${I.svg('gem', 14)} Đá &amp; Vật Phẩm
+          </button>
+          <button class="mode-btn ${sub === 'tutors' ? 'active' : ''}" data-guide-sub="tutors" aria-pressed="${sub === 'tutors'}">
+            ${I.svg('gradCap', 14)} Move Tutor
+          </button>
+        </div>
       </div>
       ${body}
     `;
@@ -2079,9 +2207,10 @@
       btn.addEventListener('click', () => { guideTmScope = btn.dataset.tmScope; render(); });
     });
 
-    document.querySelectorAll('[data-tm-type]').forEach(btn => {
-      btn.addEventListener('click', () => { guideTmType = btn.dataset.tmType; render(); });
-    });
+    const tmTypeSel = document.getElementById('guideTmTypeSelect');
+    if (tmTypeSel) {
+      tmTypeSel.addEventListener('change', () => { guideTmType = tmTypeSel.value; render(); });
+    }
 
     // 17x17 Type Table Crosshair Highlighting (Hover + Touch/Click Pin)
     const table = document.getElementById('gen5TypeTable');
@@ -2217,8 +2346,8 @@
       if (nextBoss) {
         S.data.selectedBossId = nextBoss.id;
         S.data.selectedBossSlot = 0;
-        if (S.data.bossGroupFilter !== 'all' && S.data.bossGroupFilter !== nextBoss.group) {
-          S.data.bossGroupFilter = 'all';
+        if (S.data.bossGroupFilter !== 'all') {
+          S.data.bossGroupFilter = nextBoss.group;
         }
       }
       S.save();
@@ -2233,6 +2362,23 @@
   // GLOBAL HEADER, KEYBOARD SHORTCUTS, DRAG-DROP & INIT
   // ==========================================================================
   function bindGlobalEvents() {
+    const moreBtn = document.getElementById('btnMoreMenu');
+    const moreMenu = document.getElementById('moreMenuDropdown');
+    const closeMoreMenu = () => {
+      if (moreMenu && !moreMenu.hidden) {
+        moreMenu.hidden = true;
+        if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+      }
+    };
+    if (moreBtn && moreMenu) {
+      moreBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        const willOpen = moreMenu.hidden;
+        moreMenu.hidden = !willOpen;
+        moreBtn.setAttribute('aria-expanded', String(willOpen));
+      });
+    }
+
     document.getElementById('globalStageSelect').addEventListener('change', e => {
       const newStage = Number(e.target.value);
       S.data.currentStage = newStage;
@@ -2241,8 +2387,8 @@
       if (matchingBoss) {
         S.data.selectedBossId = matchingBoss.id;
         S.data.selectedBossSlot = 0;
-        if (S.data.bossGroupFilter !== 'all' && S.data.bossGroupFilter !== matchingBoss.group) {
-          S.data.bossGroupFilter = 'all';
+        if (S.data.bossGroupFilter !== 'all') {
+          S.data.bossGroupFilter = matchingBoss.group;
         }
       }
       S.save();
@@ -2274,6 +2420,7 @@
     });
 
     document.getElementById('btnExport').addEventListener('click', () => {
+      closeMoreMenu();
       const blob = new Blob([S.exportJson()], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -2291,7 +2438,10 @@
     });
 
     const importInput = document.getElementById('importFileInput');
-    document.getElementById('btnImport').addEventListener('click', () => importInput.click());
+    document.getElementById('btnImport').addEventListener('click', () => {
+      closeMoreMenu();
+      importInput.click();
+    });
     importInput.addEventListener('change', e => {
       const file = e.target.files[0];
       if (!file) return;
@@ -2343,6 +2493,9 @@
       if (!e.target.closest('.search-wrap')) {
         document.querySelectorAll('.autocomplete-list').forEach(el => { el.style.display = 'none'; });
       }
+      if (!e.target.closest('.menu-wrap')) {
+        closeMoreMenu();
+      }
     });
 
     // Keyboard shortcuts: 1-4 tabs, / search, Esc close dropdowns
@@ -2352,6 +2505,7 @@
 
       if (e.key === 'Escape') {
         document.querySelectorAll('.autocomplete-list').forEach(el => { el.style.display = 'none'; });
+        closeMoreMenu();
         return;
       }
       if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;

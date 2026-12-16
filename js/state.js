@@ -14,11 +14,12 @@ window.W2State = {
     selectedBossId: 'gym5-clay',
     selectedBossSlot: 0,
     bossMode: 'normal',       // 'normal' | 'challenge'
-    bossGroupFilter: 'all',   // 'all' | 'gym' | 'story' | 'league' | 'postgame'
+    bossGroupFilter: 'gym',   // 'gym' | 'story' | 'league' | 'postgame' | 'all'
     playerStarter: 'oshawott', // 'snivy' | 'tepig' | 'oshawott' (controls Rival Hugh team)
     showBattlePlan: true,
+    activeTeamSubtab: 'analytics', // 'analytics' | 'pcbox'
     customEnemy: null,
-    battleMode: 'boss',
+    battleMode: 'boss',       // 'boss' | 'plan' | 'wild'
     theme: 'dark',
     compactMode: false,
     nuzlockeMode: false,

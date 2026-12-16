@@ -33,17 +33,14 @@
     <div class="header-inner">
       <div class="brand">
         <div class="brand-emblem" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/>
             <circle cx="12" cy="12" r="3"/>
             <line x1="3" y1="12" x2="9" y2="12"/>
             <line x1="15" y1="12" x2="21" y2="12"/>
           </svg>
         </div>
-        <div>
-          <h1 class="brand-title">Unova Tactical Dex</h1>
-          <div class="brand-sub">Pokémon White 2 • Gen 5 Battle &amp; Route Intelligence</div>
-        </div>
+        <h1 class="brand-title">Unova Tactical Dex</h1>
       </div>
 
       <div class="header-controls">
@@ -60,50 +57,53 @@
 
         <button id="btnCompactMode" class="icon-btn" aria-pressed="false" title="Thu gọn thành cột dọc đặt cạnh giả lập DeSmuME / melonDS">
           <span class="btn-ico" data-static-ico="panelRight"></span>
-          <span class="btn-label-hide-xs">Cột hẹp</span>
+          <span class="btn-label-hide-sm">Cột hẹp</span>
         </button>
 
         <button id="btnThemeToggle" class="icon-btn" aria-label="Chuyển giao diện Sáng hoặc Tối" title="Chuyển giao diện Sáng / Tối">
           <span class="btn-ico" id="themeIcoSlot"></span>
-          <span id="themeTextSlot" class="btn-label-hide-xs">Sáng</span>
+          <span id="themeTextSlot" class="btn-label-hide-sm">Sáng</span>
         </button>
 
-        <button id="btnExport" class="icon-btn" aria-label="Sao lưu dữ liệu ra file JSON" title="Sao lưu Team &amp; tiến độ ra file JSON">
-          <span class="btn-ico" data-static-ico="download"></span>
-          <span class="btn-label-hide-sm">Lưu JSON</span>
-        </button>
-
-        <button id="btnImport" class="icon-btn" aria-label="Nạp lại dữ liệu từ file JSON" title="Khôi phục từ file JSON đã lưu">
-          <span class="btn-ico" data-static-ico="upload"></span>
-          <span class="btn-label-hide-sm">Nạp JSON</span>
-        </button>
-        <input id="importFileInput" type="file" accept=".json" style="display:none" />
+        <div class="menu-wrap">
+          <button id="btnMoreMenu" class="icon-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Tùy chọn sao lưu JSON" title="Sao lưu &amp; khôi phục JSON">
+            <span class="btn-ico" data-static-ico="sliders"></span>
+            <span class="btn-label-hide-sm">Sao lưu</span>
+          </button>
+          <div id="moreMenuDropdown" class="menu-dropdown" role="menu" hidden>
+            <button id="btnExport" class="menu-item" role="menuitem">
+              <span class="btn-ico" data-static-ico="download"></span>
+              <span>Lưu dữ liệu (JSON)</span>
+            </button>
+            <button id="btnImport" class="menu-item" role="menuitem">
+              <span class="btn-ico" data-static-ico="upload"></span>
+              <span>Nạp dữ liệu (JSON)</span>
+            </button>
+          </div>
+          <input id="importFileInput" type="file" accept=".json" style="display:none" />
+        </div>
       </div>
     </div>
   </header>
 
   <nav class="nav-bar" aria-label="Điều hướng chính">
     <div class="nav-inner" id="mainNav" role="tablist">
-      <button class="nav-tab active" role="tab" aria-selected="true" data-tab="battle">
+      <button class="nav-tab active" role="tab" aria-selected="true" data-tab="battle" title="Phím tắt: 1">
         <span class="btn-ico" data-static-ico="swords"></span>
         <span>Soi Trận &amp; Gym</span>
-        <kbd class="kbd-hint">1</kbd>
       </button>
-      <button class="nav-tab" role="tab" aria-selected="false" data-tab="team">
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="team" title="Phím tắt: 2">
         <span class="btn-ico" data-static-ico="users"></span>
         <span>Team Của Tôi</span>
         <span id="teamCountBadge" class="nav-badge mono">0/6</span>
-        <kbd class="kbd-hint">2</kbd>
       </button>
-      <button class="nav-tab" role="tab" aria-selected="false" data-tab="routes">
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="routes" title="Phím tắt: 3">
         <span class="btn-ico" data-static-ico="compass"></span>
-        <span>Tìm Pokémon (W2)</span>
-        <kbd class="kbd-hint">3</kbd>
+        <span>Tìm Pokémon</span>
       </button>
-      <button class="nav-tab" role="tab" aria-selected="false" data-tab="guides">
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="guides" title="Phím tắt: 4">
         <span class="btn-ico" data-static-ico="book"></span>
-        <span>Bảng Hệ, Đá &amp; Tutor</span>
-        <kbd class="kbd-hint">4</kbd>
+        <span>Tra Cứu Gen 5</span>
       </button>
     </div>
   </nav>
