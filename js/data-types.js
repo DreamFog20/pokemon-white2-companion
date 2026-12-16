@@ -325,9 +325,9 @@ window.W2TypeCalc = {
     }
 
     const DB = window.W2PokemonDB;
-    const pDex = DB ? DB.findLocal(playerMon.name) : null;
+    const pDex = DB ? (DB.findLocal(playerMon.name) || DB.findLocal(String(playerMon.id || ''))) : null;
     const eDex = DB ? DB.findLocal(enemyMon.name) : null;
-    const pBase = pDex ? pDex.stats : null;
+    const pBase = (pDex && pDex.stats) || playerMon.baseStats || playerMon.stats || null;
     const eBase = enemyMon.stats || (eDex ? eDex.stats : null);
 
     // 1. Offensive effectiveness WITH real .sav move check, STAB (1.5x), Scrappy, Tinted Lens, Mold Breaker & Air Balloon

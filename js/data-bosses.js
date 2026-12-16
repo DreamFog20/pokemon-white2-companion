@@ -207,7 +207,7 @@ window.W2_BOSSES = [
     specialty: 'ice', badge: 'Không bắt được lúc này!', reward: 'Đánh Ghetsis ngay sau đó', levelCap: 55, challengeLevelCap: 59,
     strategy: 'KHÔNG BẮT ĐƯỢC ở trận này — phải đánh bại nó! Sp.Atk 170 siêu khủng + Turboblaze (XUYÊN QUA Sturdy / Thick Fat / Flash Fire!). Phải thắng nó xong rồi đánh tiếp Ghetsis ngay (trước trận Ghetsis game KHÔNG tự hồi máu → nhớ giữ máu hoặc uống Potion trước khi kết liễu!). Đập bằng Đấu sĩ / Đá / Thép / Rồng.',
     team: [
-      { id: 646, name: 'White Kyurem', level: 55, types: ['dragon', 'ice'], stats: [125,120,90,170,100,95], ability: 'Turboblaze', item: null, moves: ['Fusion Flare', 'Ice Burn', 'DragonBreath', 'Slash'], moveTypes: ['fire', 'ice', 'dragon', 'normal'] }
+      { id: 646, spriteId: 10023, name: 'White Kyurem', level: 55, types: ['dragon', 'ice'], stats: [125,120,90,170,100,95], ability: 'Turboblaze', item: null, moves: ['Fusion Flare', 'Ice Burn', 'DragonBreath', 'Slash'], moveTypes: ['fire', 'ice', 'dragon', 'normal'] }
     ]
   },
   {
@@ -390,7 +390,7 @@ window.W2_BOSSES = [
     team: [
       { id: 82,  name: 'Magneton', level: 72, types: ['electric', 'steel'], ability: 'Sturdy', item: 'Eviolite', moves: ['Volt Switch', 'Flash Cannon', 'Tri Attack', 'Thunder Wave'], moveTypes: ['electric', 'steel', 'normal'] },
       { id: 462, name: 'Magnezone', level: 72, types: ['electric', 'steel'], ability: 'Sturdy', item: 'Wise Glasses', moves: ['Thunderbolt', 'Flash Cannon', 'Hyper Beam', 'Thunder Wave'], moveTypes: ['electric', 'steel', 'normal'] },
-      { id: 479, name: 'Rotom-Wash', level: 72, types: ['electric', 'water'], ability: 'Levitate', item: 'Life Orb', moves: ['Discharge', 'Hydro Pump', 'Will-O-Wisp', 'Substitute'], moveTypes: ['electric', 'water'] },
+      { id: 479, spriteId: 10009, name: 'Rotom-Wash', level: 72, types: ['electric', 'water'], ability: 'Levitate', item: 'Life Orb', moves: ['Discharge', 'Hydro Pump', 'Will-O-Wisp', 'Substitute'], moveTypes: ['electric', 'water'] },
       { id: 376, name: 'Metagross', level: 72, types: ['steel', 'psychic'], ability: 'Clear Body', item: 'Muscle Band', moves: ['Meteor Mash', 'Zen Headbutt', 'Rock Slide', 'Agility'], moveTypes: ['steel', 'psychic', 'rock'] },
       { id: 606, name: 'Beheeyem', level: 72, types: ['psychic'], ability: 'Synchronize', item: 'Leftovers', moves: ['Psychic', 'Energy Ball', 'Calm Mind', 'Recover'], moveTypes: ['psychic', 'grass'] },
       { id: 601, name: 'Klinklang', level: 74, types: ['steel'], ability: 'Plus', item: 'Air Balloon', moves: ['Gear Grind', 'Wild Charge', 'Giga Impact', 'Shift Gear'], moveTypes: ['steel', 'electric', 'normal'] }

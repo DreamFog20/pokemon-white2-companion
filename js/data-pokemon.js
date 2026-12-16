@@ -198,7 +198,7 @@ window.W2_POKEMON_LIST = [
   { id: 644, name: 'Zekrom', types: ['dragon','electric'], stats: [100,150,120,120,100,90], abilities: ['Teravolt'], evo: 'Huyền thoại Black 2', build: 'Bolt Strike / Fusion Bolt, Dragon Claw, Crunch, Hone Claws' },
   { id: 380, name: 'Latias', types: ['dragon','psychic'], stats: [80,80,90,110,130,110], abilities: ['Levitate'], evo: 'Huyền thoại độc quyền White 2 (Post-game Dreamyard Lv 68!)', build: 'Draco Meteor / Dragon Pulse, Psychic / Psyshock, Surf, Calm Mind / Recover' },
   { id: 149, name: 'Dragonite', types: ['dragon','flying'], stats: [91,134,95,100,100,80], abilities: ['Inner Focus','Multiscale'], evo: 'Từ Dragonair Lv 55 (Thắng Benga nhận Shiny Dratini ở White 2!)', build: 'Dragon Dance, Outrage / Dragon Claw, Fire Punch / Earthquake, ExtremeSpeed' },
-  { id: 479, name: 'Rotom-Wash', types: ['electric','water'], stats: [50,65,107,105,107,86], abilities: ['Levitate'], evo: 'Đổi dạng Rotom tại tầng hầm Shopping Mall Nine (Chỉ sợ duy nhất hệ Cỏ!)', build: 'Hydro Pump, Thunderbolt / Volt Switch, Will-O-Wisp, Pain Split' }
+  { id: 479, spriteId: 10009, name: 'Rotom-Wash', types: ['electric','water'], stats: [50,65,107,105,107,86], abilities: ['Levitate'], evo: 'Đổi dạng Rotom tại tầng hầm Shopping Mall Nine (Chỉ sợ duy nhất hệ Cỏ!)', build: 'Hydro Pump, Thunderbolt / Volt Switch, Will-O-Wisp, Pain Split' }
 ];
 
 // Gen 5 type restoration map for Pokemon that gained/changed to Fairy in Gen 6+
@@ -234,8 +234,17 @@ window.W2PokemonDB = {
     } catch (_) {}
   },
 
-  getSpriteUrl(id) {
-    return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+  FORM_SPRITE_IDS: {
+    'rotom-wash': 10009,
+    'white kyurem': 10023,
+    'kyurem-white': 10023,
+    'black kyurem': 10022,
+    'kyurem-black': 10022
+  },
+
+  getSpriteUrl(id, name = '') {
+    const formId = name ? this.FORM_SPRITE_IDS[String(name).trim().toLowerCase()] : null;
+    return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${formId || id}.png`;
   },
 
   findLocal(query) {

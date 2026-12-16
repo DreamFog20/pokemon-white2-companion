@@ -54,7 +54,7 @@
         </div>
       `;
     }
-    const url = DB.getSpriteUrl(id);
+    const url = DB.getSpriteUrl(id, name);
     const initials = (name || '?').slice(0, 2).toUpperCase();
     return `
       <div class="sprite-wrap ${sizeClass}">
@@ -265,7 +265,7 @@
       const matches = DB.searchLocal(q, 10);
       listEl.innerHTML = matches.map((p, idx) => `
         <button type="button" role="option" aria-selected="false" class="autocomplete-item" data-ac-local="${esc(p.name)}" data-ac-idx="${idx}">
-          ${spriteHtml(p.id, p.name, 'sm')}
+          ${spriteHtml(p.spriteId || p.id, p.name, 'sm')}
           <div>
             <strong>${esc(p.name)}</strong> <span class="small muted mono">#${p.id}</span>
             <div class="pill-row">${p.types.map(t => typePill(t)).join('')}</div>
@@ -454,7 +454,7 @@
         }
         if (bestBench && !seenBox.has(bestBench.bDex.name)) {
           seenBox.add(bestBench.bDex.name);
-          pcTips.push(`<strong>${esc(bestBench.bDex.name)}</strong> (Box ${bestBench.bm.box}, ${esc(bestBench.bm.abilityName || '—')}) trị rất tốt <strong>${esc(ws.bossMon.name)}</strong> (${bestBenchEval.verdict} — ${bestBenchEval.bestOffense}x).`);
+          pcTips.push(`<strong>${esc(bestBench.bDex.name)}</strong> (Box ${bestBench.bm.box}, Lv.${bestBench.bm.level || '?'}, ${esc(bestBench.bm.abilityName || '—')}) trị rất tốt <strong>${esc(ws.bossMon.name)}</strong> (${bestBenchEval.verdict} — ${bestBenchEval.bestOffense}x).`);
         }
       }
     }
@@ -607,7 +607,7 @@
               const isSel = idx === Math.min(S.data.selectedBossSlot || 0, boss.team.length - 1);
               return `
                 <button class="enemy-card ${isSel ? 'selected' : ''}" data-boss-slot="${idx}" aria-pressed="${isSel}">
-                  ${spriteHtml(m.id, m.name)}
+                  ${spriteHtml(m.spriteId || m.id, m.name)}
                   <div class="enemy-card-info">
                     <div class="enemy-card-top">
                       <span class="enemy-name">${esc(m.name)}</span>
@@ -817,7 +817,7 @@
     return `
       <div class="panel">
         <div class="detail-hero">
-          ${spriteHtml(enemy.id, enemy.name, 'lg')}
+          ${spriteHtml(enemy.spriteId || enemy.id, enemy.name, 'lg')}
           <div style="flex:1;min-width:0">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
               <h2 style="margin:0;font-family:var(--font-heading);font-size:20px">${esc(enemy.name)}</h2>
@@ -1238,7 +1238,10 @@
                 ${spriteHtml(bm.id, name, 'sm', bm.isEgg)}
                 <div style="flex:1;min-width:0">
                   <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
-                    <strong>${esc(name)}</strong>
+                    <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap">
+                      <strong>${esc(name)}</strong>
+                      ${!bm.isEgg && bm.level ? `<span class="lvl-badge">Lv.${bm.level}</span>` : ''}
+                    </div>
                     <span class="meta-chip mono">Box ${bm.box}</span>
                   </div>
                   <div class="pill-row" style="margin:4px 0">
