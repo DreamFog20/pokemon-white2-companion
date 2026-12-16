@@ -393,6 +393,17 @@
       </div>
     `;
 
+    const starterPickerHtml = boss.starterDependent ? `
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <span class="small muted" style="font-weight:600">Starter của bạn:</span>
+        <div class="mode-switch" role="group" aria-label="Chọn Starter của bạn để đổi đội hình Rival Hugh">
+          <button class="mode-btn ${S.data.playerStarter === 'oshawott' ? 'active' : ''}" data-player-starter="oshawott" aria-pressed="${S.data.playerStarter === 'oshawott'}">Oshawott</button>
+          <button class="mode-btn ${S.data.playerStarter === 'snivy' ? 'active' : ''}" data-player-starter="snivy" aria-pressed="${S.data.playerStarter === 'snivy'}">Snivy</button>
+          <button class="mode-btn ${S.data.playerStarter === 'tepig' ? 'active' : ''}" data-player-starter="tepig" aria-pressed="${S.data.playerStarter === 'tepig'}">Tepig</button>
+        </div>
+      </div>
+    ` : '';
+
     if (activeTeam.length === 0) {
       return `
         <div class="panel plan-panel">
@@ -400,6 +411,7 @@
             <h2 class="panel-title">${I.svg('layers', 16)} Kế Hoạch Cả Trận: ${esc(boss.name)}</h2>
             ${bossSelectHtml}
           </div>
+          ${starterPickerHtml}
           <div class="empty-state">
             <div style="margin-bottom:10px">Nạp file <strong>.sav</strong> hoặc thêm đội hình ở Tab Team để xem ma trận phân công toàn đội (Team bạn × ${esc(boss.name)}).</div>
             <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
@@ -473,6 +485,7 @@
           </div>
           ${bossSelectHtml}
         </div>
+        ${starterPickerHtml}
 
         <div class="plan-scroll">
           <table class="plan-table mono">
@@ -1608,6 +1621,10 @@
           S.data.team = [];
           S.data.trainerMeta = null;
           S.data.pcBox = [];
+          S.data.activeTeamSubtab = 'analytics';
+          pcBoxSearch = '';
+          pcBoxFilter = 'all';
+          expandedTeamUids.clear();
           S.save();
           toast('Đã xóa toàn bộ đội hình hiện tại.');
           render();
@@ -2328,6 +2345,9 @@
       }
 
       S.data.pcBox = pcBox;
+      pcBoxSearch = '';
+      pcBoxFilter = 'all';
+      expandedTeamUids.clear();
       const detectedStarter = S.detectStarterFromIds([
         ...parsed.party.map(p => p.id),
         ...pcBox.map(p => p.id)
@@ -2374,7 +2394,15 @@
       moreBtn.addEventListener('click', e => {
         e.stopPropagation();
         const willOpen = moreMenu.hidden;
-        moreMenu.hidden = !willOpen;
+        if (willOpen) {
+          moreMenu.classList.remove('align-left');
+          moreMenu.hidden = false;
+          if (moreMenu.getBoundingClientRect().left < 8) {
+            moreMenu.classList.add('align-left');
+          }
+        } else {
+          moreMenu.hidden = true;
+        }
         moreBtn.setAttribute('aria-expanded', String(willOpen));
       });
     }
@@ -2447,7 +2475,14 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        try { S.importJson(reader.result); toast('Đã khôi phục Team & tiến độ từ JSON!'); render(); }
+        try {
+          S.importJson(reader.result);
+          pcBoxSearch = '';
+          pcBoxFilter = 'all';
+          expandedTeamUids.clear();
+          toast('Đã khôi phục Team & tiến độ từ JSON!');
+          render();
+        }
         catch (err) { toast('Lỗi nạp file: ' + err.message); }
       };
       reader.readAsText(file);
@@ -2481,7 +2516,14 @@
       if (!file) return;
       if (file.name.toLowerCase().endsWith('.json')) {
         const text = await file.text();
-        try { S.importJson(text); toast('Đã nạp file JSON!'); render(); }
+        try {
+          S.importJson(text);
+          pcBoxSearch = '';
+          pcBoxFilter = 'all';
+          expandedTeamUids.clear();
+          toast('Đã nạp file JSON!');
+          render();
+        }
         catch (err) { toast('Lỗi JSON: ' + err.message); }
       } else {
         await handleSavFile(file);

@@ -519,6 +519,10 @@ body.compact-mode .nav-bar {
   gap: 2px;
 }
 .menu-dropdown[hidden] { display: none; }
+.menu-dropdown.align-left {
+  left: 0;
+  right: auto;
+}
 
 .menu-item {
   width: 100%;
