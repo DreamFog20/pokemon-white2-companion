@@ -11,6 +11,7 @@
   const TC = window.W2TypeCalc;
   const SC = window.W2StatCalc;
   const MA = window.W2MoveAdvisor;
+  const AB = window.W2AbilityDB;
   const I = window.W2Icons;
 
   const FRIENDSHIP_EVO_IDS = new Set([42, 133, 298, 447, 527, 541]);
@@ -19,6 +20,8 @@
   let guideItemFilter = 'all';
   let guideTmScope = 'all'; // 'all' | 'unlocked' | 'postgame'
   let guideTmType = 'all';
+  let guideAbilitySearch = '';
+  let guideAbilityCat = 'all'; // 'all' | 'atk' | 'def' | 'spd' | 'util'
   let wildSearchQuery = '';
   let wildAbilityOverride = null;
   let teamAddQuery = '';
@@ -793,7 +796,7 @@
                     </div>
                     <div class="enemy-meta-row">
                       <span class="pill-row">${m.types.map(t => typePill(t)).join('')}</span>
-                      <span class="small muted">${esc(m.ability)}${m.item ? ` · ${esc(m.item)}` : ''}</span>
+                      <span class="small muted" title="${esc(m.ability)}${AB && AB.getDesc(m.ability) ? ': ' + esc(AB.getDesc(m.ability)) : ''}">${esc(m.ability)}${m.item ? ` · ${esc(m.item)}` : ''}</span>
                     </div>
                     <div class="moves-inline" title="${esc(m.moves.join(' · '))}">${esc(m.moves.join(' · '))}</div>
                   </div>
@@ -994,6 +997,13 @@
         </div>
 
         ${abilitySelectorHtml}
+
+        ${enemy.ability && AB && AB.getDesc(enemy.ability) ? `
+          <div class="ability-desc-bar" id="enemyAbilityDescBar">
+            <span class="ability-desc-label">${I.svg('sparkles', 13)} <strong>${esc(enemy.ability)}:</strong></span>
+            <span>${esc(AB.getDesc(enemy.ability))}</span>
+          </div>
+        ` : ''}
 
         ${enemy.moves && enemy.moves.length ? `
           <div class="enemy-moves-bar">
@@ -1438,7 +1448,8 @@
       const name = bm.isEgg ? 'Trứng Pokémon' : (dex ? dex.name : (bm.nickname || `#${bm.id}`));
       if (q) {
         const typeNames = (dex && dex.types ? dex.types.map(t => (window.W2_TYPE_META[t]?.vi || '') + ' ' + t).join(' ') : '');
-        const hay = `${name} ${bm.nickname || ''} ${bm.abilityName || ''} ${bm.nature || ''} ${typeNames} #${bm.id} box ${bm.box}`.toLowerCase();
+        const abDesc = AB ? AB.getDesc(bm.abilityName) : '';
+        const hay = `${name} ${bm.nickname || ''} ${bm.abilityName || ''} ${abDesc} ${bm.nature || ''} ${typeNames} #${bm.id} box ${bm.box}`.toLowerCase();
         if (!hay.includes(q)) return;
       }
       matched.push({ bm, origIdx, dex, name });
@@ -1465,9 +1476,10 @@
                 </div>
                 <div class="enemy-meta-row" style="margin:4px 0">
                   <span class="pill-row">${types.length ? types.map(t => typePill(t)).join('') : (!bm.isEgg ? `<span class="small muted mono">#${bm.id}</span>` : '')}</span>
-                  ${bm.abilityName ? `<span class="small muted">${esc(bm.abilityName)}</span>` : ''}
+                  ${bm.abilityName ? `<span class="small muted" title="${esc(AB ? AB.getDesc(bm.abilityName) : '')}"><strong>${esc(bm.abilityName)}</strong></span>` : ''}
                 </div>
-                <div class="small muted">
+                ${bm.abilityName && AB && AB.getDesc(bm.abilityName) ? `<div class="small ability-pc-desc">${esc(AB.getDesc(bm.abilityName))}</div>` : ''}
+                <div class="small muted" style="margin-top:2px">
                   ${[bm.nature, bm.heldItemName ? `Item: ${bm.heldItemName}` : ''].filter(Boolean).map(esc).join(' · ')}
                 </div>
                 ${!bm.isEgg ? `<button class="btn btn-sm" style="margin-top:6px" data-pcbox-add="${origIdx}">${I.svg(dex ? 'plus' : 'globe', 12)} ${dex ? 'Đưa vào Team' : 'Tra & Đưa vào Team'}</button>` : ''}
@@ -1602,6 +1614,8 @@
                         </select>
                       </div>
                     </div>
+
+                    <div class="ability-hint small muted" data-ability-desc-uid="${m.uid}">${m.ability && AB && AB.getDesc(m.ability) ? `<strong style="color:var(--ink-secondary)">${esc(m.ability)}:</strong> ${esc(AB.getDesc(m.ability))}` : ''}</div>
 
                     ${(m.nature || m.heldItemName || rs || movesDisp || friendPct !== null || missingStabTypes.length) ? `
                       <div class="sav-telemetry">
@@ -1937,7 +1951,13 @@
 
     document.querySelectorAll('[data-ability-uid]').forEach(sel => {
       sel.addEventListener('change', () => {
-        S.updateTeamMember(sel.dataset.abilityUid, { ability: sel.value });
+        const uid = sel.dataset.abilityUid;
+        S.updateTeamMember(uid, { ability: sel.value });
+        const descSlot = document.querySelector(`[data-ability-desc-uid="${uid}"]`);
+        if (descSlot) {
+          const desc = AB ? AB.getDesc(sel.value) : '';
+          descSlot.innerHTML = desc ? `<strong style="color:var(--ink-secondary)">${esc(sel.value)}:</strong> ${esc(desc)}` : '';
+        }
         refreshTeamAnalyticsPartial();
       });
     });
@@ -2190,6 +2210,33 @@
   // ==========================================================================
   // TAB 4: GEN 5 TYPE CHART (CROSSHAIR!), ITEMS, TMs/HMs & SHARD MOVE TUTORS
   // ==========================================================================
+  function renderAbilitiesGridHtml() {
+    if (!AB) return '';
+    const q = guideAbilitySearch.trim().toLowerCase();
+    const catLabels = { atk: 'Tấn công', def: 'Phòng thủ', spd: 'Tốc độ / Thời tiết', util: 'Hỗ trợ / Trạng thái' };
+    const list = AB.getAll().filter(ab => {
+      if (guideAbilityCat !== 'all' && ab.cat !== guideAbilityCat) return false;
+      if (q && !(`${ab.name} ${ab.desc}`.toLowerCase().includes(q))) return false;
+      return true;
+    });
+    if (!list.length) {
+      return `<div class="empty-state" style="padding:20px">Không tìm thấy Ability nào khớp "${esc(guideAbilitySearch)}".</div>`;
+    }
+    return `
+      <div class="two-col-grid">
+        ${list.map(ab => `
+          <div class="item-card">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:5px">
+              <strong style="font-family:var(--font-heading)">${esc(ab.name)}</strong>
+              <span class="ability-cat-tag ${ab.cat}">${catLabels[ab.cat] || 'Khác'}</span>
+            </div>
+            <div class="small" style="color:var(--ink-secondary);line-height:1.48">${esc(ab.desc)}</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
   function renderGuidesTab() {
     const sub = S.data.activeGuideSubtab || 'typechart';
     const curStage = Number(S.data.currentStage);
@@ -2309,6 +2356,26 @@
           </div>
         </div>
       `;
+    } else if (sub === 'abilities') {
+      const abCats = [
+        { id: 'all', label: `Tất cả (${AB ? AB.getAll().length : 0})` },
+        { id: 'atk', label: 'Tấn công' },
+        { id: 'def', label: 'Phòng thủ / Miễn nhiễm' },
+        { id: 'spd', label: 'Tốc độ / Thời tiết' },
+        { id: 'util', label: 'Hỗ trợ / Trạng thái' }
+      ];
+      body = `
+        <div class="panel">
+          <div class="panel-header">
+            <h3 class="panel-title">${I.svg('sparkles', 16)} Từ Điển Ability Gen 1–5 (Chuẩn Pokémon White 2)</h3>
+            <input id="guideAbilitySearchInput" class="input input-compact" style="min-width:220px" aria-label="Tìm tên hoặc tác dụng Ability" placeholder="Tìm Ability (VD: Moxie, Levitate, giảm Attack...)" value="${esc(guideAbilitySearch)}" />
+          </div>
+          <div class="boss-group-tabs" style="margin-bottom:14px">
+            ${abCats.map(c => `<button class="filter-tab ${guideAbilityCat === c.id ? 'active' : ''}" data-ab-cat="${c.id}" aria-pressed="${guideAbilityCat === c.id}">${c.label}</button>`).join('')}
+          </div>
+          <div id="guideAbilityGridSlot">${renderAbilitiesGridHtml()}</div>
+        </div>
+      `;
     } else if (sub === 'items') {
       const cats = ['all', 'Đá tiến hóa', 'Luyện cấp', 'Kinh tế', 'Chiến đấu', 'Tiến hóa', 'Tiện ích'];
       const items = window.W2_ITEMS_GUIDE.filter(it => guideItemFilter === 'all' || it.type === guideItemFilter);
@@ -2382,6 +2449,9 @@
           <button class="mode-btn ${sub === 'tutors' ? 'active' : ''}" data-guide-sub="tutors" aria-pressed="${sub === 'tutors'}">
             ${I.svg('gradCap', 14)} Move Tutor
           </button>
+          <button class="mode-btn ${sub === 'abilities' ? 'active' : ''}" data-guide-sub="abilities" aria-pressed="${sub === 'abilities'}">
+            ${I.svg('sparkles', 14)} Ability Gen 5
+          </button>
         </div>
       </div>
       ${body}
@@ -2422,6 +2492,29 @@
     if (tmTypeSel) {
       tmTypeSel.addEventListener('change', () => { guideTmType = tmTypeSel.value; render(); });
     }
+
+    const refreshAbilitiesOnly = () => {
+      const slot = document.getElementById('guideAbilityGridSlot');
+      if (slot) slot.innerHTML = renderAbilitiesGridHtml();
+    };
+    const abSearch = document.getElementById('guideAbilitySearchInput');
+    if (abSearch) {
+      abSearch.addEventListener('input', () => {
+        guideAbilitySearch = abSearch.value;
+        refreshAbilitiesOnly();
+      });
+    }
+    document.querySelectorAll('[data-ab-cat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        guideAbilityCat = btn.dataset.abCat;
+        document.querySelectorAll('[data-ab-cat]').forEach(b => {
+          const act = b.dataset.abCat === guideAbilityCat;
+          b.classList.toggle('active', act);
+          b.setAttribute('aria-pressed', String(act));
+        });
+        refreshAbilitiesOnly();
+      });
+    });
 
     // 17x17 Type Table Crosshair Highlighting (Hover + Touch/Click Pin)
     const table = document.getElementById('gen5TypeTable');
@@ -2755,7 +2848,8 @@
         e.preventDefault();
         const searchEl = document.getElementById('wildSearchInput')
           || document.getElementById('teamAddInput')
-          || document.getElementById('routeSearchInput');
+          || document.getElementById('routeSearchInput')
+          || document.getElementById('guideAbilitySearchInput');
         if (searchEl) {
           searchEl.focus();
         } else {

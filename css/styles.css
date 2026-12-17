@@ -1970,3 +1970,54 @@ body.compact-mode .nav-bar {
   flex-direction: column;
   gap: 6px;
 }
+
+/* Ability Effect Readouts (Enemy Detail, Team Cards, PC Box & Encyclopedia) */
+.ability-desc-bar {
+  background: var(--bg-well);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  margin-bottom: var(--sp-3);
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ability-desc-label {
+  color: var(--accent);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ability-hint {
+  background: var(--bg-well);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 6px 8px;
+  line-height: 1.42;
+}
+.ability-hint:empty { display: none; }
+
+.ability-pc-desc {
+  margin-top: 2px;
+  line-height: 1.38;
+  color: var(--ink-secondary);
+}
+
+.ability-cat-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+.ability-cat-tag.atk  { background: var(--danger-soft); color: var(--danger-ink); border: 1px solid var(--danger-border); }
+.ability-cat-tag.def  { background: var(--good-soft); color: var(--good-ink); border: 1px solid var(--good-border); }
+.ability-cat-tag.spd  { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+.ability-cat-tag.util { background: var(--warn-soft); color: var(--warn-ink); border: 1px solid var(--warn-border); }

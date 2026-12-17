@@ -19,6 +19,7 @@ Công cụ web / desktop app gọn nhẹ, tiếng Việt, thiết kế riêng ch
   * Hỗ trợ **chế độ Nuzlocke** (gom khu vực trùng tên & khóa 1 lượt bắt/khu ở tab Routes + đánh dấu **Ngất / RIP** trên thẻ Pokémon).
 * **📚 Tra Cứu Gen 5 Đầy Đủ:**
   * **Bảng Hệ 17×17** với tên cột gọn rõ & **highlight dóng hàng/cột (crosshair)** hỗ trợ cả rê chuột lẫn chạm để ghim trên màn hình cảm ứng + Máy tính Song Hệ.
+  * **Từ điển đầy đủ 164 Ability Gen 1–5** chuẩn cơ chế White 2 (hiển thị tác dụng trực tiếp trên thẻ Boss, Team, PC Box và mục Tra cứu có tìm kiếm tiếng Anh/Việt).
   * **TM / HM Cốt Lõi (29 TM/HM)**, **Đá Tiến Hóa & Vật Phẩm**, và **4 Move Tutor đổi Shard**.
 * **⚡ UX Tối Ưu:** Cập nhật DOM cục bộ (không chớp ảnh sprite, giữ nguyên vị trí cuộn), thanh Tab tự bám theo chiều cao thực của Header ở mọi kích cỡ màn hình, xác nhận 2 bước ngay trên nút, điều hướng bàn phím `↑ / ↓ / Enter / Esc` cho Autocomplete, phím tắt `1–4`, `/` tìm nhanh, và chế độ **Cột hẹp** đặt cạnh giả lập.
 
