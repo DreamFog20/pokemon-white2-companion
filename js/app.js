@@ -17,6 +17,24 @@
 
   const FRIENDSHIP_EVO_IDS = new Set([42, 133, 298, 447, 527, 541]);
 
+  const W2_NATURES_LIST = [
+    'Hardy', 'Lonely (+Atk -Def)', 'Brave (+Atk -Spe)', 'Adamant (+Atk -SpA)', 'Naughty (+Atk -SpD)',
+    'Bold (+Def -Atk)', 'Docile', 'Relaxed (+Def -Spe)', 'Impish (+Def -SpA)', 'Lax (+Def -SpD)',
+    'Timid (+Spe -Atk)', 'Hasty (+Spe -Def)', 'Serious', 'Jolly (+Spe -SpA)', 'Naive (+Spe -SpD)',
+    'Modest (+SpA -Atk)', 'Mild (+SpA -Def)', 'Quiet (+SpA -Spe)', 'Bashful', 'Rash (+SpA -SpD)',
+    'Calm (+SpD -Atk)', 'Gentle (+SpD -Def)', 'Sassy (+SpD -Spe)', 'Careful (+SpD -SpA)', 'Quirky'
+  ];
+
+  const W2_COMMON_ITEMS = [
+    'Leftovers', 'Eviolite', 'Life Orb', 'Focus Sash', 'Air Balloon', 'Expert Belt',
+    'Muscle Band', 'Wise Glasses', 'Choice Band', 'Choice Specs', 'Choice Scarf',
+    'Rocky Helmet', 'Shell Bell', 'Sitrus Berry', 'Lum Berry', 'White Herb',
+    'Scope Lens', 'Wide Lens', 'Quick Claw', 'Silk Scarf', 'Charcoal', 'Mystic Water',
+    'Miracle Seed', 'Magnet', 'Soft Sand', 'NeverMeltIce', 'Black Belt', 'BlackGlasses',
+    'Spell Tag', 'Sharp Beak', 'Hard Stone', 'Metal Coat', 'Poison Barb', 'Dragon Fang',
+    'SilverPowder', 'TwistedSpoon', 'Soothe Bell', 'Lucky Egg', 'Exp. Share', 'Amulet Coin'
+  ];
+
   let guideCheckTypes = ['dragon', 'ground'];
   let guideItemFilter = 'all';
   let guideTmScope = 'all'; // 'all' | 'unlocked' | 'postgame'
@@ -1879,6 +1897,84 @@
     `;
   }
 
+  function getMemberMoveIds(m) {
+    const ids = [];
+    if (Array.isArray(m.moves) && m.moves.length > 0) {
+      for (const mv of m.moves) {
+        if (mv && mv.id) ids.push(Number(mv.id));
+      }
+    } else if (Array.isArray(m.moveNames) && m.moveNames.length > 0 && window.W2_MOVES_559) {
+      const byNorm = {};
+      for (const [idStr, arr] of Object.entries(window.W2_MOVES_559)) {
+        byNorm[String(arr[0]).toLowerCase().replace(/[^a-z0-9]/g, '')] = Number(idStr);
+      }
+      for (const nm of m.moveNames) {
+        const found = byNorm[String(nm).toLowerCase().replace(/[^a-z0-9]/g, '')];
+        if (found) ids.push(found);
+      }
+    }
+    return [ids[0] || 0, ids[1] || 0, ids[2] || 0, ids[3] || 0];
+  }
+
+  function renderTeamMovesChipsHtml(m) {
+    const hasReal = Array.isArray(m.moves) && m.moves.length > 0;
+    if (hasReal) {
+      return `<div class="team-moves-chips">${m.moves.map(mv => {
+        const meta = window.W2_TYPE_META[mv.type];
+        const bg = meta ? meta.bg : 'var(--ink-muted)';
+        const tip = `${mv.name}${meta ? ` (${meta.vi})` : ''}${mv.pp !== undefined ? ` · PP ${mv.pp}` : ''}`;
+        return `<span class="move-chip" title="${esc(tip)}"><span class="move-chip-dot" style="background:${bg}"></span>${esc(mv.name)}</span>`;
+      }).join('')}</div>`;
+    }
+    if (m.moveNames && m.moveNames.length) {
+      return `<div class="small muted"><strong style="color:var(--ink-secondary)">Chiêu:</strong> ${esc(m.moveNames.join(' · '))}</div>`;
+    }
+    return '';
+  }
+
+  function buildMoveSlotOptionsHtml(m, selectedId) {
+    const view = MA ? MA.getLearnsetView(m, S.data.currentStage) : null;
+    const fmtMove = (id, prefix = '') => {
+      const arr = window.W2_MOVES_559 && window.W2_MOVES_559[id];
+      if (!arr) return `Move #${id}`;
+      const [name, type, cat, bp] = arr;
+      const viType = window.W2_TYPE_META[type] ? window.W2_TYPE_META[type].vi : type;
+      const catShort = cat === 'phys' ? 'VL' : (cat === 'spec' ? 'ĐB' : 'HT');
+      const bpTxt = bp ? ` · ${bp}` : '';
+      return `${prefix}${name} (${viType} · ${catShort}${bpTxt})`;
+    };
+
+    const used = new Set();
+    let html = `<option value="0" ${!selectedId ? 'selected' : ''}>— (Trống) —</option>`;
+
+    const addGroup = (label, entries) => {
+      const opts = [];
+      for (const e of entries) {
+        if (!e.id || used.has(e.id)) continue;
+        used.add(e.id);
+        opts.push(`<option value="${e.id}" ${Number(selectedId) === Number(e.id) ? 'selected' : ''}>${esc(fmtMove(e.id, e.prefix || ''))}</option>`);
+      }
+      if (opts.length) html += `<optgroup label="${esc(label)}">${opts.join('')}</optgroup>`;
+    };
+
+    if (view) {
+      addGroup('Đề xuất mạnh nhất (White 2)', view.recommended.map(r => ({ id: r.id, prefix: '★ ' })));
+      addGroup('Học khi lên cấp', view.levelUp.map(r => ({ id: r.id, prefix: r.lv <= 1 ? 'Lv.1 · ' : `Lv.${r.lv} · ` })));
+      addGroup('TM / HM', view.tm.map(r => ({ id: r.id, prefix: `${r.code} · ` })));
+      addGroup('Move Tutor (Shard)', view.tutor.map(r => ({ id: r.id, prefix: `${r.costBadge} · ` })));
+    }
+
+    // Preserve any equipped .sav / Egg / Event move outside standard L/TM/Tutor
+    const curIds = getMemberMoveIds(m).filter(Boolean);
+    const extras = curIds.filter(id => !used.has(id)).map(id => ({ id, prefix: '' }));
+    if (selectedId && !used.has(Number(selectedId)) && !curIds.includes(Number(selectedId))) {
+      extras.push({ id: Number(selectedId), prefix: '' });
+    }
+    if (extras.length) addGroup('Chiêu hiện tại (.sav / Egg)', extras);
+
+    return html;
+  }
+
   function renderTeamTab() {
     const cap = S.getCurrentStageCap();
     const hasPcBox = S.data.pcBox && S.data.pcBox.length > 0;
@@ -1930,9 +2026,9 @@
                 ? (m.types || []).filter(t => !actualAtkTypes.has(t))
                 : [];
 
-              const movesDisp = hasRealMoves
-                ? m.moves.map(mv => `${mv.name}${mv.pp !== undefined ? ` (${mv.pp})` : ''}`).join(' · ')
-                : (m.moveNames && m.moveNames.length ? m.moveNames.join(' · ') : '');
+              const slotMoveIds = getMemberMoveIds(m);
+              const itemOptions = [...new Set([...W2_COMMON_ITEMS, m.heldItemName].filter(Boolean))];
+              const natureOptions = [...new Set([...W2_NATURES_LIST, m.nature].filter(Boolean))];
 
               const baseStats = (dex && dex.stats) || m.baseStats || null;
               const rs = m.realStats || (baseStats ? SC.calcStats(baseStats, m.level, m.ivs || undefined, m.evs || undefined, m.nature || '', m.id) : null);
@@ -2003,46 +2099,76 @@
 
                     <div class="ability-hint small muted" data-ability-desc-uid="${m.uid}">${m.ability && AB && AB.getDesc(m.ability) ? `<strong style="color:var(--ink-secondary)">${esc(m.ability)}:</strong> ${esc(AB.getDesc(m.ability))}` : ''}</div>
 
-                    ${(m.nature || m.heldItemName || rs || movesDisp || friendPct !== null || missingStabTypes.length) ? `
-                      <div class="sav-telemetry">
-                        ${(m.nature || m.heldItemName) ? `
-                          <div class="small muted">
-                            ${[m.nature ? `Nature: ${m.nature}` : '', m.heldItemName ? `Item: ${m.heldItemName}` : ''].filter(Boolean).map(esc).join(' · ')}
-                          </div>
-                        ` : ''}
-                        ${rs ? `
-                          <div class="real-stats-row mono" data-stats-uid="${m.uid}" title="${m.realStats ? 'Chỉ số thực từ file .sav' : 'Chỉ số ước tính theo Level'}">
-                            ${rs.map((v, i) => `<span>${statNames[i]} <strong>${v}</strong></span>`).join('')}
-                          </div>
-                        ` : ''}
-                        ${movesDisp ? `<div class="small muted"><strong style="color:var(--ink-secondary)">Chiêu:</strong> ${esc(movesDisp)}</div>` : ''}
-                        <div data-stab-warn-uid="${m.uid}">${missingStabTypes.length ? `<div class="small" style="color:var(--warn-ink)"><strong>Chưa có đòn STAB:</strong> ${missingStabTypes.map(t => typePill(t)).join(' ')}</div>` : ''}</div>
-                        ${friendPct !== null && isFriendEvo ? `
-                          <div>
-                            <div style="display:flex;justify-content:space-between;margin-bottom:3px" class="small">
-                              <span class="muted">Friendship <strong class="mono">${m.friendship}/255</strong></span>
-                              <span style="color:${m.friendship >= 220 ? 'var(--good-ink)' : 'var(--warn-ink)'};font-weight:700">${m.friendship >= 220 ? 'Đủ mốc tiến hóa!' : `Còn ${220 - m.friendship} điểm`}</span>
-                            </div>
-                            <div class="friend-bar-track"><div class="friend-bar-fill" style="width:${friendPct}%"></div></div>
-                          </div>
-                        ` : ''}
-                      </div>
-                    ` : ''}
+                    <div class="sav-telemetry">
+                      <div class="small muted" data-meta-uid="${m.uid}">${[m.nature ? `Nature: ${m.nature}` : '', m.heldItemName ? `Item: ${m.heldItemName}` : ''].filter(Boolean).map(esc).join(' · ')}</div>
+                      ${rs ? `<div class="real-stats-row mono" data-stats-uid="${m.uid}" title="${m.realStats ? 'Chỉ số thực từ file .sav' : 'Chỉ số ước tính theo Level & Nature'}">${rs.map((v, i) => `<span>${statNames[i]} <strong>${v}</strong></span>`).join('')}</div>` : ''}
+                      <div data-moves-disp-uid="${m.uid}">${renderTeamMovesChipsHtml(m)}</div>
+                      <div data-stab-warn-uid="${m.uid}">${missingStabTypes.length ? `<div class="small" style="color:var(--warn-ink)"><strong>Chưa có đòn STAB:</strong> ${missingStabTypes.map(t => typePill(t)).join(' ')}</div>` : ''}</div>
+                      <div data-friend-bar-uid="${m.uid}">${friendPct !== null && isFriendEvo ? `<div><div style="display:flex;justify-content:space-between;margin-bottom:3px" class="small"><span class="muted">Friendship <strong class="mono">${m.friendship}/255</strong></span><span style="color:${m.friendship >= 220 ? 'var(--good-ink)' : 'var(--warn-ink)'};font-weight:700">${m.friendship >= 220 ? 'Đủ mốc tiến hóa!' : `Còn ${220 - m.friendship} điểm`}</span></div><div class="friend-bar-track"><div class="friend-bar-fill" style="width:${friendPct}%"></div></div></div>` : ''}</div>
+                    </div>
 
                     <div class="team-card-footer">
                       <div class="pill-row" data-picked-moves-uid="${m.uid}" style="flex:1;min-width:0">
                         ${pickedMoves.length
                           ? pickedMoves.map(t => typePill(t)).join('')
-                          : `<span class="small muted">${hasRealMoves ? 'Đã lấy chiêu từ .sav' : 'Chưa chọn chiêu phủ thêm'}</span>`}
+                          : `<span class="small muted">${hasRealMoves ? `Đã điền ${m.moves.length}/4 chiêu` : 'Chưa điền chiêu thức'}</span>`}
                       </div>
                       <button type="button" class="btn-ghost-toggle" data-toggle-card-uid="${m.uid}" aria-expanded="${isExpanded}">
-                        <span>${isExpanded ? 'Thu gọn' : 'Chiêu phủ & Chi tiết'}</span>
+                        <span>${isExpanded ? 'Thu gọn' : 'Chỉnh chiêu & Chi tiết'}</span>
                         ${I.svg('chevronDown', 13, isExpanded ? 'rot-180' : '')}
                       </button>
                     </div>
 
                     <div class="team-card-drawer" data-drawer-uid="${m.uid}" ${isExpanded ? '' : 'hidden'}>
-                      <div class="small muted" style="margin-bottom:6px;font-weight:600">${hasRealMoves ? 'Giả lập thêm hệ chiêu phủ:' : 'Chọn thêm hệ chiêu phủ ngoài STAB:'}</div>
+                      <div class="team-editor-block">
+                        <div class="team-editor-head">
+                          <span class="small" style="font-weight:700;color:var(--ink-secondary)">${I.svg('sliders', 13)} Chỉnh Nature, Vật phẩm &amp; 4 Chiêu Thức</span>
+                          <div style="display:flex;gap:5px;flex-wrap:wrap">
+                            <button type="button" class="btn btn-sm" data-autofill-moves-uid="${m.uid}" title="Tự điền 4 chiêu mạnh nhất đề xuất cho ${esc(m.name)}">
+                              ${I.svg('sparkles', 12)} 4 chiêu đề xuất
+                            </button>
+                            <button type="button" class="btn btn-sm" data-clear-moves-uid="${m.uid}" ${hasRealMoves ? '' : 'hidden'} title="Xóa 4 ô chiêu thức">Xóa chiêu</button>
+                          </div>
+                        </div>
+
+                        <div class="team-inputs-row">
+                          <div>
+                            <label for="nat_${m.uid}" class="small muted">Nature (Tính cách)</label>
+                            <select id="nat_${m.uid}" class="select move-slot-select" data-nature-uid="${m.uid}">
+                              <option value="" ${!m.nature ? 'selected' : ''}>— (Cân bằng) —</option>
+                              ${natureOptions.map(n => `<option value="${esc(n)}" ${m.nature === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}
+                            </select>
+                          </div>
+                          <div>
+                            <label for="itm_${m.uid}" class="small muted">Vật phẩm cầm (Item)</label>
+                            <select id="itm_${m.uid}" class="select move-slot-select" data-item-uid="${m.uid}">
+                              <option value="" ${!m.heldItemName ? 'selected' : ''}>— (Không cầm) —</option>
+                              ${itemOptions.map(it => `<option value="${esc(it)}" ${m.heldItemName === it ? 'selected' : ''}>${esc(it)}</option>`).join('')}
+                            </select>
+                          </div>
+                        </div>
+
+                        <div>
+                          <div class="small muted" style="margin-bottom:4px;font-weight:600">4 Chiêu thức hiện có (tự cập nhật STAB, Độ phủ &amp; Ma trận đánh Boss):</div>
+                          <div class="move-slots-grid">
+                            ${[0, 1, 2, 3].map(idx => `
+                              <select class="select move-slot-select" aria-label="Chiêu ${idx + 1} của ${esc(m.name)}"
+                                data-move-slot-uid="${m.uid}" data-slot-idx="${idx}">
+                                ${buildMoveSlotOptionsHtml(m, slotMoveIds[idx])}
+                              </select>
+                            `).join('')}
+                          </div>
+                        </div>
+
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                          <label for="fr_${m.uid}" class="small muted" style="font-weight:600">Friendship (0–255):</label>
+                          <input id="fr_${m.uid}" type="number" min="0" max="255" class="input mono" style="width:88px;padding:4px 8px;min-height:30px;font-size:12px"
+                            placeholder="VD: 220" value="${typeof m.friendship === 'number' ? m.friendship : ''}" data-friendship-uid="${m.uid}" />
+                          <span class="small muted">(Mốc tiến hóa ≥ 220 · Return tối đa ở 255)</span>
+                        </div>
+                      </div>
+
+                      <div class="small muted" style="margin-bottom:6px;font-weight:600">${hasRealMoves ? 'Giả lập thêm hệ chiêu phủ ngoài 4 chiêu trên:' : 'Hoặc tick nhanh hệ chiêu phủ ngoài STAB:'}</div>
                       <div class="coverage-picker" style="margin-bottom:10px">
                         ${window.W2_TYPES.map(t => {
                           const isStab = m.types.includes(t);
@@ -2287,7 +2413,7 @@
         if (willOpen) expandedTeamUids.add(uid);
         else expandedTeamUids.delete(uid);
         btn.setAttribute('aria-expanded', String(willOpen));
-        btn.innerHTML = `<span>${willOpen ? 'Thu gọn' : 'Chiêu phủ & Chi tiết'}</span> ${I.svg('chevronDown', 13, willOpen ? 'rot-180' : '')}`;
+        btn.innerHTML = `<span>${willOpen ? 'Thu gọn' : 'Chỉnh chiêu & Chi tiết'}</span> ${I.svg('chevronDown', 13, willOpen ? 'rot-180' : '')}`;
       });
     });
 
@@ -2363,6 +2489,191 @@
       });
     });
 
+    const updateCardLiveStats = (uid) => {
+      const m = S.data.team.find(x => x.uid === uid);
+      const statsSlot = document.querySelector(`[data-stats-uid="${uid}"]`);
+      if (!statsSlot || !m) return;
+      const dex = DB.findLocal(m.name) || DB.findLocal(String(m.id)) || {};
+      const baseStats = dex.stats || m.baseStats || null;
+      if (!baseStats) return;
+      const newStats = SC.calcStats(baseStats, m.level, m.ivs || undefined, m.evs || undefined, m.nature || '', m.id);
+      if (newStats) {
+        statsSlot.title = 'Chỉ số ước tính theo Level & Nature';
+        statsSlot.innerHTML = newStats.map((v, i) => `<span>${statNames[i]} <strong>${v}</strong></span>`).join('');
+      }
+    };
+
+    const updateCardMetaLine = (uid) => {
+      const m = S.data.team.find(x => x.uid === uid);
+      const metaSlot = document.querySelector(`[data-meta-uid="${uid}"]`);
+      if (!metaSlot || !m) return;
+      metaSlot.textContent = [
+        m.nature ? `Nature: ${m.nature}` : '',
+        m.heldItemName ? `Item: ${m.heldItemName}` : ''
+      ].filter(Boolean).join(' · ');
+    };
+
+    const syncMemberMovesFromSlots = (uid) => {
+      const m = S.data.team.find(x => x.uid === uid);
+      if (!m) return;
+      const selects = Array.from(document.querySelectorAll(`[data-move-slot-uid="${uid}"]`))
+        .sort((a, b) => Number(a.dataset.slotIdx) - Number(b.dataset.slotIdx));
+      const newMoves = [];
+      const seen = new Set();
+      for (const sel of selects) {
+        const mid = Number(sel.value) || 0;
+        if (!mid) continue;
+        if (seen.has(mid)) {
+          sel.value = '0';
+          toast('Chiêu này đã có ở ô khác!');
+          continue;
+        }
+        seen.add(mid);
+        const arr = window.W2_MOVES_559 && window.W2_MOVES_559[mid];
+        if (!arr) continue;
+        const oldMv = (m.moves || []).find(x => Number(x.id) === mid);
+        newMoves.push({
+          id: mid,
+          name: arr[0],
+          type: (mid === 237 && m.hiddenPower) ? m.hiddenPower.type : arr[1],
+          category: arr[2],
+          pp: oldMv && oldMv.pp !== undefined ? oldMv.pp : undefined
+        });
+      }
+      const nonStab = [...new Set(
+        newMoves.filter(mv => mv.category !== 'stat' && !(m.types || []).includes(mv.type)).map(mv => mv.type)
+      )];
+      S.updateTeamMember(uid, {
+        moves: newMoves,
+        moveNames: newMoves.map(mv => mv.name),
+        moveTypes: nonStab
+      });
+
+      const updated = S.data.team.find(x => x.uid === uid);
+      const dispSlot = document.querySelector(`[data-moves-disp-uid="${uid}"]`);
+      if (dispSlot && updated) dispSlot.innerHTML = renderTeamMovesChipsHtml(updated);
+
+      const clearBtn = document.querySelector(`[data-clear-moves-uid="${uid}"]`);
+      if (clearBtn) clearBtn.hidden = newMoves.length === 0;
+
+      const pickedSlot = document.querySelector(`[data-picked-moves-uid="${uid}"]`);
+      if (pickedSlot && updated) {
+        pickedSlot.innerHTML = nonStab.length
+          ? nonStab.map(t => typePill(t)).join('')
+          : `<span class="small muted">${newMoves.length ? `Đã điền ${newMoves.length}/4 chiêu` : 'Chưa điền chiêu thức'}</span>`;
+      }
+
+      const stabWarnSlot = document.querySelector(`[data-stab-warn-uid="${uid}"]`);
+      if (stabWarnSlot && updated) {
+        if (newMoves.length > 0) {
+          const atkSet = new Set(TC.getActualAttackTypes(updated).types);
+          const missing = (updated.types || []).filter(t => !atkSet.has(t));
+          stabWarnSlot.innerHTML = missing.length
+            ? `<div class="small" style="color:var(--warn-ink)"><strong>Chưa có đòn STAB:</strong> ${missing.map(t => typePill(t)).join(' ')}</div>`
+            : '';
+        } else {
+          stabWarnSlot.innerHTML = '';
+        }
+      }
+
+      // Sync coverage picker pills inside this card
+      document.querySelectorAll(`[data-toggle-move-uid="${uid}"]`).forEach(btn => {
+        const isSel = nonStab.includes(btn.dataset.moveType);
+        btn.classList.toggle('selected', isSel);
+        btn.setAttribute('aria-pressed', String(isSel));
+      });
+
+      refreshTeamAnalyticsPartial();
+    };
+
+    document.querySelectorAll('[data-nature-uid]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        const uid = sel.dataset.natureUid;
+        S.updateTeamMember(uid, { nature: sel.value, realStats: null });
+        updateCardMetaLine(uid);
+        updateCardLiveStats(uid);
+        refreshTeamAnalyticsPartial();
+      });
+    });
+
+    document.querySelectorAll('[data-item-uid]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        const uid = sel.dataset.itemUid;
+        S.updateTeamMember(uid, { heldItemName: sel.value });
+        updateCardMetaLine(uid);
+        refreshTeamAnalyticsPartial();
+      });
+    });
+
+    document.querySelectorAll('[data-friendship-uid]').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const uid = inp.dataset.friendshipUid;
+        const raw = inp.value.trim();
+        const val = raw === '' ? null : Math.max(0, Math.min(255, Math.round(Number(raw) || 0)));
+        if (val !== null) inp.value = val;
+        S.updateTeamMember(uid, { friendship: val });
+        const m = S.data.team.find(x => x.uid === uid);
+        const fSlot = document.querySelector(`[data-friend-bar-uid="${uid}"]`);
+        if (fSlot && m) {
+          const isFriendEvo = FRIENDSHIP_EVO_IDS.has(m.id);
+          if (val !== null && isFriendEvo) {
+            const pct = Math.min(100, Math.round(val / 255 * 100));
+            fSlot.innerHTML = `
+              <div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:3px" class="small">
+                  <span class="muted">Friendship <strong class="mono">${val}/255</strong></span>
+                  <span style="color:${val >= 220 ? 'var(--good-ink)' : 'var(--warn-ink)'};font-weight:700">${val >= 220 ? 'Đủ mốc tiến hóa!' : `Còn ${220 - val} điểm`}</span>
+                </div>
+                <div class="friend-bar-track"><div class="friend-bar-fill" style="width:${pct}%"></div></div>
+              </div>`;
+          } else {
+            fSlot.innerHTML = '';
+          }
+        }
+        refreshTeamAnalyticsPartial();
+      });
+    });
+
+    document.querySelectorAll('[data-move-slot-uid]').forEach(sel => {
+      sel.addEventListener('change', () => syncMemberMovesFromSlots(sel.dataset.moveSlotUid));
+    });
+
+    document.querySelectorAll('[data-autofill-moves-uid]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const uid = btn.dataset.autofillMovesUid;
+        const m = S.data.team.find(x => x.uid === uid);
+        if (!m || !MA) return;
+        const view = MA.getLearnsetView(m, S.data.currentStage);
+        if (!view || !view.recommended.length) return;
+        const newMoves = view.recommended.slice(0, 4).map(r => ({
+          id: r.id, name: r.name, type: r.type, category: r.category
+        }));
+        const nonStab = [...new Set(
+          newMoves.filter(mv => mv.category !== 'stat' && !(m.types || []).includes(mv.type)).map(mv => mv.type)
+        )];
+        S.updateTeamMember(uid, {
+          moves: newMoves,
+          moveNames: newMoves.map(mv => mv.name),
+          moveTypes: nonStab
+        });
+        expandedTeamUids.add(uid);
+        toast(`Đã điền 4 chiêu đề xuất cho ${m.name}!`);
+        render();
+      });
+    });
+
+    document.querySelectorAll('[data-clear-moves-uid]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const uid = btn.dataset.clearMovesUid;
+        const m = S.data.team.find(x => x.uid === uid);
+        if (!m) return;
+        S.updateTeamMember(uid, { moves: [], moveNames: [], moveTypes: [] });
+        expandedTeamUids.add(uid);
+        toast(`Đã xóa 4 ô chiêu của ${m.name}.`);
+        render();
+      });
+    });
+
     document.querySelectorAll('[data-ability-uid]').forEach(sel => {
       sel.addEventListener('change', () => {
         const uid = sel.dataset.abilityUid;
@@ -2396,7 +2707,7 @@
           const picked = updatedMon.moveTypes || [];
           pickedSlot.innerHTML = picked.length
             ? picked.map(t => typePill(t)).join('')
-            : `<span class="small muted">${hasReal ? 'Đã lấy chiêu từ .sav' : 'Chưa chọn chiêu phủ thêm'}</span>`;
+            : `<span class="small muted">${hasReal ? `Đã điền ${updatedMon.moves.length}/4 chiêu` : 'Chưa điền chiêu thức'}</span>`;
         }
         const stabWarnSlot = document.querySelector(`[data-stab-warn-uid="${uid}"]`);
         if (stabWarnSlot && updatedMon && hasReal) {
