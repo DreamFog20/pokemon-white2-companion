@@ -24,6 +24,7 @@
   let guideAbilityCat = 'all'; // 'all' | 'atk' | 'def' | 'spd' | 'util'
   let wildSearchQuery = '';
   let wildAbilityOverride = null;
+  let bossFormPreview = null;
   let teamAddQuery = '';
   let pcBoxSearch = '';
   let pcBoxFilter = 'all';
@@ -362,6 +363,7 @@
       const p = S.data.customEnemy;
       return {
         id: p.id,
+        spriteId: p.spriteId || null,
         name: p.name,
         level: null,
         types: p.types,
@@ -381,12 +383,29 @@
     const slot = Math.min(S.data.selectedBossSlot || 0, boss.team.length - 1);
     const mon = boss.team[slot];
     const dex = DB.findLocal(mon.name);
+    if (bossFormPreview && bossFormPreview.id === mon.id) {
+      return {
+        ...mon,
+        spriteId: bossFormPreview.spriteId || null,
+        name: bossFormPreview.name,
+        types: bossFormPreview.types,
+        ability: (bossFormPreview.abilities && bossFormPreview.abilities[0]) || mon.ability,
+        stats: bossFormPreview.stats || mon.stats || (dex ? dex.stats : null),
+        evo: bossFormPreview.evo || (dex ? dex.evo : null),
+        build: bossFormPreview.build || (dex ? dex.build : null),
+        isWild: false,
+        isFormPreview: true,
+        bossOriginalName: mon.name,
+        boss
+      };
+    }
     return {
       ...mon,
       stats: mon.stats || (dex ? dex.stats : null),
       evo: dex ? dex.evo : null,
       build: dex ? dex.build : null,
       isWild: false,
+      isFormPreview: false,
       boss
     };
   }
@@ -918,7 +937,7 @@
 
             return `
               <div class="matchup-row ${ev.verdictClass}">
-                ${spriteHtml(member.id, member.name, 'sm')}
+                ${spriteHtml(member.spriteId || member.id, member.name, 'sm')}
                 <div style="flex:1;min-width:0">
                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                     <strong>${esc(member.name)}</strong>
@@ -975,6 +994,30 @@
       </div>
     ` : '';
 
+    const forms = DB.getForms(enemy.id);
+    const formsChangeType = forms.length > 1 && new Set(forms.map(f => f.types.join('/'))).size > 1;
+    const formSwitcherHtml = forms.length > 1 ? `
+      <div class="form-switcher-box" id="enemyFormSwitcher">
+        <div class="form-switcher-head">
+          <span class="small muted" style="font-weight:700">${I.svg('layers', 13)} Hình dạng khác (${forms.length} dạng${formsChangeType ? ' · Đổi dạng sẽ đổi hệ &amp; điểm yếu' : ''})</span>
+          ${enemy.isFormPreview ? `<button type="button" class="btn-ghost-toggle" id="btnResetBossForm">Về dạng của Boss (${esc(enemy.bossOriginalName)})</button>` : ''}
+        </div>
+        <div class="form-pills-row">
+          ${forms.map(f => {
+            const isCur = (enemy.spriteId || enemy.id) === (f.spriteId || f.id) && enemy.name.toLowerCase() === f.name.toLowerCase();
+            return `
+              <button type="button" class="form-pill ${isCur ? 'active' : ''}" data-enemy-form="${esc(f.name)}" aria-pressed="${isCur}"
+                title="${esc(f.name)} (${f.types.map(t => window.W2_TYPE_META[t].vi).join('/')})">
+                <img src="${DB.getSpriteUrl(f.spriteId || f.id, f.name)}" alt="" width="24" height="24" loading="lazy" />
+                <span>${esc(f.formLabel || f.name)}</span>
+                ${formsChangeType ? `<span class="form-type-dots">${f.types.map(t => `<span class="form-type-dot" style="background:${window.W2_TYPE_META[t].bg}" title="${esc(window.W2_TYPE_META[t].vi)}"></span>`).join('')}</span>` : ''}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    ` : '';
+
     const hasDetails = Boolean(enemy.stats || enemy.evo || enemy.build);
 
     return `
@@ -1000,6 +1043,8 @@
             </div>
           </div>
         </div>
+
+        ${formSwitcherHtml}
 
         ${abilitySelectorHtml}
 
@@ -1105,6 +1150,35 @@
       if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
+    const btnResetForm = document.getElementById('btnResetBossForm');
+    if (btnResetForm) {
+      btnResetForm.addEventListener('click', () => {
+        bossFormPreview = null;
+        refreshEnemyDetailOnly();
+      });
+    }
+
+    document.querySelectorAll('[data-enemy-form]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const picked = DB.findLocal(btn.dataset.enemyForm);
+        if (!picked) return;
+        if (S.data.battleMode === 'wild') {
+          S.data.customEnemy = picked;
+          wildSearchQuery = picked.name;
+          wildAbilityOverride = (picked.abilities && picked.abilities[0]) || '';
+          S.save();
+          const wInp = document.getElementById('wildSearchInput');
+          if (wInp) wInp.value = picked.name;
+        } else {
+          const boss = getEffectiveSelectedBoss();
+          const slot = Math.min(S.data.selectedBossSlot || 0, boss.team.length - 1);
+          const orig = boss.team[slot];
+          bossFormPreview = (orig && picked.name.toLowerCase() === orig.name.toLowerCase()) ? null : picked;
+        }
+        refreshEnemyDetailOnly();
+      });
+    });
+
     const abSel = document.getElementById('wildAbilitySelect');
     if (abSel) {
       abSel.addEventListener('change', () => {
@@ -1199,6 +1273,7 @@
 
     document.querySelectorAll('[data-boss-id]').forEach(btn => {
       btn.addEventListener('click', () => {
+        bossFormPreview = null;
         S.data.selectedBossId = btn.dataset.bossId;
         S.data.selectedBossSlot = 0;
         S.save();
@@ -1207,6 +1282,7 @@
     });
 
     const selectBossSlot = (idx) => {
+      bossFormPreview = null;
       S.data.selectedBossSlot = idx;
       S.save();
       document.querySelectorAll('#bossRosterList [data-boss-slot]').forEach(el => {
@@ -1582,7 +1658,7 @@
               return `
                 <div class="team-card ${m.fainted ? 'fainted' : ''} ${m.isEgg ? 'is-egg' : ''}" data-uid="${m.uid}">
                   <div class="team-card-head">
-                    ${spriteHtml(m.id, m.name, '', m.isEgg)}
+                    ${spriteHtml(m.spriteId || m.id, m.name, '', m.isEgg)}
                     <div style="flex:1;min-width:0">
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
                         <strong style="font-family:var(--font-heading);font-size:15.5px">${esc(m.isEgg ? `Trứng (${m.name})` : m.name)}</strong>
@@ -1607,6 +1683,24 @@
                   </div>
 
                   ${!m.isEgg ? `
+                    ${(() => {
+                      const forms = DB.getForms(m.id);
+                      if (forms.length <= 1) return '';
+                      return `
+                        <div class="team-form-bar">
+                          <span class="small muted" style="font-weight:600">Đổi hình dạng (Form):</span>
+                          <div class="form-pills-row">
+                            ${forms.map(f => {
+                              const isCur = (m.spriteId || m.id) === (f.spriteId || f.id) && m.name.toLowerCase() === f.name.toLowerCase();
+                              return `<button type="button" class="form-pill form-pill-sm ${isCur ? 'active' : ''}" data-team-form-uid="${m.uid}" data-team-form-name="${esc(f.name)}" aria-pressed="${isCur}">
+                                <img src="${DB.getSpriteUrl(f.spriteId || f.id, f.name)}" alt="" width="20" height="20" loading="lazy" />
+                                <span>${esc(f.formLabel || f.name)}</span>
+                              </button>`;
+                            }).join('')}
+                          </div>
+                        </div>
+                      `;
+                    })()}
                     <div class="team-inputs-row">
                       <div>
                         <label for="lvl_${m.uid}" class="small muted">Cấp (Lv)</label>
@@ -1952,6 +2046,27 @@
     document.querySelectorAll('[data-level-uid]').forEach(inp => {
       inp.addEventListener('input', () => applyLevelPartial(inp, false));
       inp.addEventListener('change', () => applyLevelPartial(inp, true));
+    });
+
+    document.querySelectorAll('[data-team-form-uid]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const uid = btn.dataset.teamFormUid;
+        const picked = DB.findLocal(btn.dataset.teamFormName);
+        const curMon = S.data.team.find(x => x.uid === uid);
+        if (!picked || !curMon) return;
+        const newAbs = picked.abilities || [];
+        const nextAbility = newAbs.includes(curMon.ability) ? curMon.ability : (newAbs[0] || '');
+        S.updateTeamMember(uid, {
+          name: picked.name,
+          spriteId: picked.spriteId || null,
+          types: [...picked.types],
+          baseStats: picked.stats ? [...picked.stats] : curMon.baseStats,
+          realStats: null,
+          ability: nextAbility
+        });
+        toast(`Đã đổi sang dạng ${picked.name} (${picked.types.map(t => window.W2_TYPE_META[t].vi).join('/')})!`);
+        render();
+      });
     });
 
     document.querySelectorAll('[data-ability-uid]').forEach(sel => {

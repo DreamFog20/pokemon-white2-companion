@@ -653,3 +653,50 @@ window.W2_POKEDEX_649 = [
   [648,'Meloetta',['normal','psychic'],[100,77,77,128,128,90],['Serene Grace']],
   [649,'Genesect',['bug','steel'],[71,120,95,120,95,99],['Download']]
 ];
+
+// Base form labels for multi-form Gen 1-5 Pokemon
+window.W2_BASE_FORM_LABELS = {
+  351:'Thường',
+  386:'Normal',
+  413:'Plant (Cỏ)',
+  479:'Gốc (Ma)',
+  487:'Altered',
+  492:'Land',
+  550:'Sọc Đỏ',
+  555:'Standard',
+  641:'Incarnate',
+  642:'Incarnate',
+  645:'Incarnate',
+  646:'Kyurem gốc',
+  647:'Ordinary',
+  648:'Aria (Tâm linh)'
+};
+
+// All 24 official Gen 1-5 Alternate Forms (10001..10024)
+// Format: [speciesId, spriteId, name, formLabel, types[], stats[], abilities[]]
+window.W2_FORMS_GEN5 = [
+  [386,10001,'Deoxys-Attack','Attack',['psychic'],[50,180,20,180,20,150],['Pressure']],
+  [386,10002,'Deoxys-Defense','Defense',['psychic'],[50,70,160,70,160,90],['Pressure']],
+  [386,10003,'Deoxys-Speed','Speed',['psychic'],[50,95,90,95,90,180],['Pressure']],
+  [413,10004,'Wormadam-Sandy','Sandy (Đất)',['bug','ground'],[60,79,105,59,85,36],['Anticipation','Overcoat']],
+  [413,10005,'Wormadam-Trash','Trash (Thép)',['bug','steel'],[60,69,95,69,95,36],['Anticipation','Overcoat']],
+  [492,10006,'Shaymin-Sky','Sky (Bay)',['grass','flying'],[100,103,75,120,75,127],['Serene Grace']],
+  [487,10007,'Giratina-Origin','Origin (Levitate)',['ghost','dragon'],[150,120,100,120,100,90],['Levitate']],
+  [479,10008,'Rotom-Heat','Heat (Lửa)',['electric','fire'],[50,65,107,105,107,86],['Levitate']],
+  [479,10009,'Rotom-Wash','Wash (Nước)',['electric','water'],[50,65,107,105,107,86],['Levitate']],
+  [479,10010,'Rotom-Frost','Frost (Băng)',['electric','ice'],[50,65,107,105,107,86],['Levitate']],
+  [479,10011,'Rotom-Fan','Fan (Bay)',['electric','flying'],[50,65,107,105,107,86],['Levitate']],
+  [479,10012,'Rotom-Mow','Mow (Cỏ)',['electric','grass'],[50,65,107,105,107,86],['Levitate']],
+  [351,10013,'Castform-Sunny','Sunny (Lửa)',['fire'],[70,70,70,70,70,70],['Forecast']],
+  [351,10014,'Castform-Rainy','Rainy (Nước)',['water'],[70,70,70,70,70,70],['Forecast']],
+  [351,10015,'Castform-Snowy','Snowy (Băng)',['ice'],[70,70,70,70,70,70],['Forecast']],
+  [550,10016,'Basculin-Blue','Sọc Xanh',['water'],[70,92,65,80,55,98],['Rock Head','Adaptability','Mold Breaker']],
+  [555,10017,'Darmanitan-Zen','Zen (Tâm linh)',['fire','psychic'],[105,30,105,140,105,55],['Zen Mode']],
+  [648,10018,'Meloetta-Pirouette','Pirouette (Đấu sĩ)',['normal','fighting'],[100,128,90,77,77,128],['Serene Grace']],
+  [641,10019,'Tornadus-Therian','Therian',['flying'],[79,100,80,110,90,121],['Regenerator']],
+  [642,10020,'Thundurus-Therian','Therian (Volt Absorb)',['electric','flying'],[79,105,70,145,80,101],['Volt Absorb']],
+  [645,10021,'Landorus-Therian','Therian (Intimidate)',['ground','flying'],[89,145,90,105,80,91],['Intimidate']],
+  [646,10022,'Black Kyurem','Black (Teravolt)',['dragon','ice'],[125,170,100,120,90,95],['Teravolt']],
+  [646,10023,'White Kyurem','White (Turboblaze)',['dragon','ice'],[125,120,90,170,100,95],['Turboblaze']],
+  [647,10024,'Keldeo-Resolute','Resolute',['water','fighting'],[91,72,90,129,90,108],['Justified']]
+];

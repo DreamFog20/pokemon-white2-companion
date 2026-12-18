@@ -20,6 +20,7 @@ Công cụ web / desktop app gọn nhẹ, tiếng Việt, thiết kế riêng ch
 * **📚 Tra Cứu Gen 5 Đầy Đủ:**
   * **Bảng Hệ 17×17** với tên cột gọn rõ & **highlight dóng hàng/cột (crosshair)** hỗ trợ cả rê chuột lẫn chạm để ghim trên màn hình cảm ứng + Máy tính Song Hệ.
   * **Từ điển đầy đủ 164 Ability Gen 1–5** chuẩn cơ chế White 2 (hiển thị tác dụng trực tiếp trên thẻ Boss, Team, PC Box và mục Tra cứu có tìm kiếm tiếng Anh/Việt).
+  * **Pokédex offline 649 loài Gen 1–5 + 24 hình dạng đặc biệt (Alternate Forms):** Tìm nhanh chịu lỗi gõ nhầm (`foon`/`foogus` → `Foongus`), đổi qua lại các dạng (Rotom 6 dạng, Kyurem 3 dạng, Darmanitan-Zen, Meloetta-Pirouette, Shaymin-Sky, Wormadam 3 dạng, Castform 4 dạng, Therian Forms, Giratina-Origin, Deoxys 4 dạng) và tự động tính lại hệ, điểm yếu/kháng, Ability, chỉ số & matchup!
   * **TM / HM Cốt Lõi (29 TM/HM)**, **Đá Tiến Hóa & Vật Phẩm**, và **4 Move Tutor đổi Shard**.
 * **⚡ UX Tối Ưu:** Cập nhật DOM cục bộ (không chớp ảnh sprite, giữ nguyên vị trí cuộn), thanh Tab tự bám theo chiều cao thực của Header ở mọi kích cỡ màn hình, xác nhận 2 bước ngay trên nút, điều hướng bàn phím `↑ / ↓ / Enter / Esc` cho Autocomplete, phím tắt `1–4`, `/` tìm nhanh, và chế độ **Cột hẹp** đặt cạnh giả lập.
 

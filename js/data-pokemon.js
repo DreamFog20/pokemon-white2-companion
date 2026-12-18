@@ -214,6 +214,7 @@ window.W2PokemonDB = {
   _byName: {},
   _byNorm: {},
   _byId: {},
+  _formsBySpecies: {},
   _all: [],
   _apiCache: {},
 
@@ -258,32 +259,72 @@ window.W2PokemonDB = {
   },
 
   init() {
-    // 1. Load complete offline Gen 1-5 Pokedex (all 649 species)
+    const baseLabels = window.W2_BASE_FORM_LABELS || {};
+    this._formsBySpecies = {};
+
+    // 1. Load complete offline Gen 1-5 Pokedex (all 649 base species)
     if (Array.isArray(window.W2_POKEDEX_649)) {
       for (const row of window.W2_POKEDEX_649) {
         const p = {
           id: row[0],
           name: row[1],
+          formLabel: baseLabels[row[0]] || '',
           types: row[2],
           stats: row[3],
           abilities: row[4] && row[4].length ? row[4] : ['—']
         };
         this._register(p, true);
+        if (baseLabels[row[0]]) {
+          this._formsBySpecies[row[0]] = [p];
+        }
       }
     }
-    // 2. Overlay curated White 2 entries (preserving Vietnamese evo/build guides & special forms like Rotom-Wash)
+
+    // 2. Load all 24 official Gen 1-5 Alternate Forms (10001..10024)
+    if (Array.isArray(window.W2_FORMS_GEN5)) {
+      for (const row of window.W2_FORMS_GEN5) {
+        const [speciesId, spriteId, name, formLabel, types, stats, abilities] = row;
+        const p = {
+          id: speciesId,
+          spriteId,
+          name,
+          formLabel,
+          types,
+          stats,
+          abilities: abilities && abilities.length ? abilities : ['—']
+        };
+        this.FORM_SPRITE_IDS[name.toLowerCase()] = spriteId;
+        this._register(p, false);
+        if (!this._formsBySpecies[speciesId]) {
+          const base = this._byId[speciesId];
+          this._formsBySpecies[speciesId] = base ? [base] : [];
+        }
+        this._formsBySpecies[speciesId].push(p);
+      }
+    }
+
+    // 3. Overlay curated White 2 entries (preserving Vietnamese evo/build guides & special forms like Rotom-Wash)
     for (const p of window.W2_POKEMON_LIST) {
-      const existing = !p.spriteId ? this._byId[p.id] : null;
+      const existing = p.spriteId
+        ? this._byName[p.name.toLowerCase()]
+        : this._byId[p.id];
       const merged = existing
         ? {
             ...existing,
             ...p,
+            formLabel: p.formLabel || existing.formLabel || '',
             abilities: p.abilities && p.abilities.length ? p.abilities : existing.abilities
           }
         : p;
       this._register(merged, !p.spriteId);
+      if (this._formsBySpecies[merged.id]) {
+        const arr = this._formsBySpecies[merged.id];
+        const idx = arr.findIndex(f => (f.spriteId || f.id) === (merged.spriteId || merged.id));
+        if (idx >= 0) arr[idx] = merged;
+      }
     }
-    // 3. Load cached alternate forms from PokéAPI
+
+    // 4. Load cached alternate forms from PokéAPI
     try {
       const cached = localStorage.getItem('pkmn_w2_pokeapi_cache');
       if (cached) {
@@ -295,7 +336,12 @@ window.W2PokemonDB = {
         }
       }
     } catch (_) {}
-    this._all = Object.values(this._byName).sort((a, b) => a.id - b.id || a.name.localeCompare(b.name));
+    this._all = Object.values(this._byName).sort((a, b) => a.id - b.id || (a.spriteId || 0) - (b.spriteId || 0));
+  },
+
+  getForms(speciesId) {
+    const arr = this._formsBySpecies[Number(speciesId)];
+    return Array.isArray(arr) && arr.length > 1 ? arr : [];
   },
 
   FORM_SPRITE_IDS: {

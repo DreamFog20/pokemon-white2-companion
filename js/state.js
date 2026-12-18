@@ -63,6 +63,7 @@ window.W2State = {
     const entry = {
       uid: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       id: pokemon.id,
+      spriteId: overrides.spriteId || pokemon.spriteId || null,
       name: pokemon.name,
       types: [...(pokemon.types || ['normal'])],
       level: overrides.level || this.getCurrentStageCap(),
