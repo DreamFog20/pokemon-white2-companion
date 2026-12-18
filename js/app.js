@@ -11,6 +11,7 @@
   const TC = window.W2TypeCalc;
   const SC = window.W2StatCalc;
   const MA = window.W2MoveAdvisor;
+  const MD = window.W2MoveDex;
   const AB = window.W2AbilityDB;
   const EV = window.W2EvoDB;
   const I = window.W2Icons;
@@ -41,6 +42,11 @@
   let guideTmType = 'all';
   let guideAbilitySearch = '';
   let guideAbilityCat = 'all'; // 'all' | 'atk' | 'def' | 'spd' | 'util'
+  let guideMoveSearch = '';
+  let guideMoveType = 'all';
+  let guideMoveCat = 'all'; // 'all' | 'phys' | 'spec' | 'stat'
+  let guideMoveSort = 'power'; // 'power' | 'name' | 'acc'
+  let guideMoveLimit = 60;
   let wildSearchQuery = '';
   let wildAbilityOverride = null;
   let bossFormPreview = null;
@@ -563,7 +569,7 @@
               ${rows.map(r => `
                 <tr class="${r.tier === 'top' ? 'row-top-move' : ''}">
                   <td class="mono muted">${r.lv <= 1 ? 'Lv.1' : `Lv.${r.lv}`}</td>
-                  <td><strong>${esc(r.name)}</strong>${r.isStab ? ' <span class="stab-tag">STAB</span>' : ''}${tierBadge(r.tier)}</td>
+                  <td><button type="button" class="move-link-btn" data-inspect-move="${r.id}">${esc(r.name)}</button>${r.isStab ? ' <span class="stab-tag">STAB</span>' : ''}${tierBadge(r.tier)}</td>
                   <td>${typePill(r.type)}</td>
                   <td><span class="mv-cat-pill ${r.category}">${catLabel(r.category)}</span></td>
                   <td class="mono">${r.bp || '—'}</td>
@@ -589,7 +595,7 @@
               ${rows.map(r => `
                 <tr class="${r.tier === 'top' ? 'row-top-move' : ''}">
                   <td class="mono"><strong>${esc(r.code)}</strong></td>
-                  <td><strong>${esc(r.name)}</strong>${r.isStab ? ' <span class="stab-tag">STAB</span>' : ''}${tierBadge(r.tier)}</td>
+                  <td><button type="button" class="move-link-btn" data-inspect-move="${r.id}">${esc(r.name)}</button>${r.isStab ? ' <span class="stab-tag">STAB</span>' : ''}${tierBadge(r.tier)}</td>
                   <td>${typePill(r.type)}</td>
                   <td><span class="mv-cat-pill ${r.category}">${catLabel(r.category)}</span></td>
                   <td class="mono">${r.bp || '—'}</td>
@@ -614,7 +620,7 @@
             ${rows.map(r => `
               <tr class="${r.tier === 'top' ? 'row-top-move' : ''}">
                 <td class="mono"><strong>${esc(r.costBadge)}</strong></td>
-                <td><strong>${esc(r.name)}</strong>${r.isStab ? ' <span class="stab-tag">STAB</span>' : ''}${tierBadge(r.tier)}</td>
+                <td><button type="button" class="move-link-btn" data-inspect-move="${r.id}">${esc(r.name)}</button>${r.isStab ? ' <span class="stab-tag">STAB</span>' : ''}${tierBadge(r.tier)}</td>
                 <td>${typePill(r.type)}</td>
                 <td><span class="mv-cat-pill ${r.category}">${catLabel(r.category)}</span></td>
                 <td class="mono">${r.bp || '—'}</td>
@@ -1331,9 +1337,11 @@
         ` : ''}
 
         ${enemy.moves && enemy.moves.length ? `
-          <div class="enemy-moves-bar">
-            <span class="small muted" style="font-weight:600">Chiêu địch:</span>
-            <span class="small">${esc(enemy.moves.join(' · '))}</span>
+          <div class="enemy-moves-bar" style="flex-direction:column;align-items:flex-start;gap:6px">
+            <span class="small muted" style="font-weight:600">Chiêu địch (bấm vào từng chiêu để xem sát thương &amp; tác dụng):</span>
+            <div class="team-moves-chips">
+              ${enemy.moves.map(mn => renderInteractiveMoveChipHtml(mn)).join('')}
+            </div>
           </div>
         ` : ''}
 
@@ -1921,18 +1929,36 @@
     return [ids[0] || 0, ids[1] || 0, ids[2] || 0, ids[3] || 0];
   }
 
+  function renderInteractiveMoveChipHtml(mvOrName) {
+    const info = MD ? MD.get(typeof mvOrName === 'object' ? (mvOrName.id || mvOrName.name) : mvOrName) : null;
+    const name = typeof mvOrName === 'object' ? (mvOrName.name || (info ? info.name : '')) : (info ? info.name : String(mvOrName || ''));
+    const type = (typeof mvOrName === 'object' && mvOrName.type) ? mvOrName.type : (info ? info.type : '');
+    const cat = (typeof mvOrName === 'object' && mvOrName.category) ? mvOrName.category : (info ? info.category : '');
+    const bp = info ? info.power : 0;
+    const acc = info ? (info.acc ? `${info.acc}%` : (info.neverMiss ? 'Chắc trúng' : '—')) : '';
+    const pp = (typeof mvOrName === 'object' && mvOrName.pp !== undefined) ? mvOrName.pp : (info ? info.pp : null);
+    const meta = window.W2_TYPE_META[type];
+    const bg = meta ? meta.bg : 'var(--ink-muted)';
+    const bpLabel = bp > 0 ? String(bp) : (cat === 'stat' ? 'HT' : '—');
+    const tipParts = [
+      name,
+      meta ? meta.vi : '',
+      bp > 0 ? `Sức mạnh ${bp}` : (cat === 'stat' ? 'Hỗ trợ' : 'Sát thương biến thiên'),
+      acc ? `Chính xác ${acc}` : '',
+      pp !== null ? `PP ${pp}` : '',
+      info ? info.effect : ''
+    ].filter(Boolean);
+    const key = info ? String(info.id) : name;
+    return `<button type="button" class="move-chip" data-inspect-move="${esc(key)}" title="${esc(tipParts.join(' · '))}"><span class="move-chip-dot" style="background:${bg}"></span><span>${esc(name)}</span><span class="move-chip-bp ${bp >= 80 ? 'strong' : ''}">${bpLabel}</span></button>`;
+  }
+
   function renderTeamMovesChipsHtml(m) {
     const hasReal = Array.isArray(m.moves) && m.moves.length > 0;
     if (hasReal) {
-      return `<div class="team-moves-chips">${m.moves.map(mv => {
-        const meta = window.W2_TYPE_META[mv.type];
-        const bg = meta ? meta.bg : 'var(--ink-muted)';
-        const tip = `${mv.name}${meta ? ` (${meta.vi})` : ''}${mv.pp !== undefined ? ` · PP ${mv.pp}` : ''}`;
-        return `<span class="move-chip" title="${esc(tip)}"><span class="move-chip-dot" style="background:${bg}"></span>${esc(mv.name)}</span>`;
-      }).join('')}</div>`;
+      return `<div class="team-moves-chips">${m.moves.map(mv => renderInteractiveMoveChipHtml(mv)).join('')}</div>`;
     }
     if (m.moveNames && m.moveNames.length) {
-      return `<div class="small muted"><strong style="color:var(--ink-secondary)">Chiêu:</strong> ${esc(m.moveNames.join(' · '))}</div>`;
+      return `<div class="team-moves-chips">${m.moveNames.map(nm => renderInteractiveMoveChipHtml(nm)).join('')}</div>`;
     }
     return '';
   }
@@ -3099,6 +3125,84 @@
   // ==========================================================================
   // TAB 4: GEN 5 TYPE CHART (CROSSHAIR!), ITEMS, TMs/HMs & SHARD MOVE TUTORS
   // ==========================================================================
+  function renderMoveDexCardHtml(mv) {
+    const catLabel = mv.category === 'phys' ? 'Vật lý' : (mv.category === 'spec' ? 'Đặc biệt' : 'Hỗ trợ');
+    const accTxt = mv.acc ? `${mv.acc}%` : (mv.neverMiss ? 'Chắc trúng' : '—');
+    const bpCls = mv.power >= 100 ? 'top' : (mv.power >= 75 ? 'hi' : '');
+    const seTypes = mv.category !== 'stat'
+      ? window.W2_TYPES.filter(def => TC.getSingleMult(mv.type, def) >= 2)
+      : [];
+    const priBadge = mv.priority !== 0
+      ? `<span class="move-pri-badge" title="Độ ưu tiên ra đòn">${mv.priority > 0 ? `Ưu tiên +${mv.priority}` : `Đi sau ${mv.priority}`}</span>`
+      : '';
+    const sourceBadge = mv.tmCode
+      ? `<span class="lvl-badge">${esc(mv.tmCode)}</span>`
+      : (mv.tutorCost ? `<span class="lvl-badge" title="Move Tutor tại ${esc(mv.tutorCity)}">${esc(mv.tutorCost)}</span>` : '');
+
+    return `
+      <div class="move-dex-card">
+        <div class="move-dex-head">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0">
+            <button type="button" class="move-link-btn" style="font-family:var(--font-heading);font-size:14.5px" data-inspect-move="${mv.id}">${esc(mv.name)}</button>
+            ${typePill(mv.type)}
+            <span class="mv-cat-pill ${mv.category}">${catLabel}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+            ${priBadge}
+            ${sourceBadge}
+          </div>
+        </div>
+        <div class="move-dex-stats">
+          <div class="move-stat-box">
+            <span class="move-stat-label">Sức mạnh (BP)</span>
+            <span class="move-stat-val ${bpCls}">${mv.power > 0 ? mv.power : '—'}</span>
+          </div>
+          <div class="move-stat-box">
+            <span class="move-stat-label">Chính xác</span>
+            <span class="move-stat-val" style="font-size:13px">${accTxt}</span>
+          </div>
+          <div class="move-stat-box">
+            <span class="move-stat-label">PP (Gen 5)</span>
+            <span class="move-stat-val">${mv.pp || '—'}</span>
+          </div>
+        </div>
+        <div class="small" style="color:var(--ink-secondary);line-height:1.45">${esc(mv.effect)}</div>
+        ${seTypes.length ? `
+          <div class="small muted" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:2px">
+            <strong style="color:var(--good-ink)">Đánh 2x:</strong>
+            ${seTypes.map(t => typePill(t)).join('')}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  function renderMovesDexGridHtml() {
+    if (!MD) return '';
+    const matches = MD.search(guideMoveSearch, {
+      type: guideMoveType,
+      category: guideMoveCat,
+      sort: guideMoveSort
+    });
+    if (!matches.length) {
+      return `<div class="empty-state" style="padding:20px">Không tìm thấy chiêu thức nào khớp "${esc(guideMoveSearch)}".</div>`;
+    }
+    const isFiltered = Boolean(guideMoveSearch.trim() || guideMoveType !== 'all' || guideMoveCat !== 'all');
+    const shown = isFiltered ? matches.slice(0, Math.max(120, guideMoveLimit)) : matches.slice(0, guideMoveLimit);
+    const remain = matches.length - shown.length;
+    return `
+      <div class="small muted" style="margin-bottom:8px">Tìm thấy <strong class="mono" style="color:var(--ink-primary)">${matches.length}</strong> chiêu thức Gen 1–5 (sức mạnh &amp; PP chuẩn Pokémon White 2)</div>
+      <div class="move-dex-grid">
+        ${shown.map(mv => renderMoveDexCardHtml(mv)).join('')}
+      </div>
+      ${remain > 0 ? `
+        <div style="margin-top:12px;text-align:center">
+          <button type="button" class="btn btn-sm" id="btnMovesShowMore">Hiện thêm (còn ${remain} chiêu)</button>
+        </div>
+      ` : ''}
+    `;
+  }
+
   function renderAbilitiesGridHtml() {
     if (!AB) return '';
     const q = guideAbilitySearch.trim().toLowerCase();
@@ -3227,7 +3331,7 @@
                   <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:5px;flex-wrap:wrap">
                     <div style="display:flex;align-items:center;gap:6px">
                       <span class="lvl-badge">${esc(tm.code)}</span>
-                      <strong style="font-family:var(--font-heading)">${esc(tm.move)}</strong>
+                      <button type="button" class="move-link-btn" style="font-family:var(--font-heading)" data-inspect-move="${esc(tm.move)}">${esc(tm.move)}</button>
                     </div>
                     <span class="small" style="font-weight:600;color:${unlocked ? 'var(--good-ink)' : 'var(--ink-muted)'}">
                       ${unlocked ? 'Lấy được rồi' : (isPost ? 'Post-game' : `Từ Stage ${tm.stage}`)}
@@ -3243,6 +3347,38 @@
               `;
             }).join('')}
           </div>
+        </div>
+      `;
+    } else if (sub === 'moves') {
+      const mvCats = [
+        { id: 'all', label: 'Tất cả (559)' },
+        { id: 'phys', label: 'Vật lý' },
+        { id: 'spec', label: 'Đặc biệt' },
+        { id: 'stat', label: 'Hỗ trợ' }
+      ];
+      body = `
+        <div class="panel">
+          <div class="panel-header">
+            <h3 class="panel-title">${I.svg('zap', 16)} Từ Điển Chiêu Thức Gen 1–5 (Chuẩn White 2)</h3>
+            <span class="small muted">Sức mạnh (BP) · Chính xác · PP · Tác dụng Gen 5</span>
+          </div>
+          <div class="move-dex-toolbar">
+            <input id="guideMoveSearchInput" class="input input-compact" style="flex:1;min-width:210px" aria-label="Tìm tên hoặc tác dụng chiêu thức"
+              placeholder="Tìm chiêu (VD: Tackle, Ice Punch, Earthquake, ưu tiên, bỏng...)" value="${esc(guideMoveSearch)}" />
+            <select id="guideMoveTypeSelect" class="select select-compact" aria-label="Lọc chiêu theo Hệ">
+              <option value="all" ${guideMoveType === 'all' ? 'selected' : ''}>Tất cả hệ</option>
+              ${window.W2_TYPES.map(t => `<option value="${t}" ${guideMoveType === t ? 'selected' : ''}>Hệ ${esc(window.W2_TYPE_META[t].vi)}</option>`).join('')}
+            </select>
+            <select id="guideMoveSortSelect" class="select select-compact" aria-label="Sắp xếp chiêu thức">
+              <option value="power" ${guideMoveSort === 'power' ? 'selected' : ''}>Sức mạnh cao → thấp</option>
+              <option value="name" ${guideMoveSort === 'name' ? 'selected' : ''}>Tên A → Z</option>
+              <option value="acc" ${guideMoveSort === 'acc' ? 'selected' : ''}>Chính xác cao → thấp</option>
+            </select>
+          </div>
+          <div class="boss-group-tabs" style="margin-bottom:14px">
+            ${mvCats.map(c => `<button class="filter-tab ${guideMoveCat === c.id ? 'active' : ''}" data-mv-cat="${c.id}" aria-pressed="${guideMoveCat === c.id}">${c.label}</button>`).join('')}
+          </div>
+          <div id="guideMoveGridSlot">${renderMovesDexGridHtml()}</div>
         </div>
       `;
     } else if (sub === 'abilities') {
@@ -3311,7 +3447,7 @@
               ${tut.highlights.map(h => `
                 <div class="tutor-move-row">
                   <div>
-                    <strong>${esc(h.move)}</strong>
+                    <button type="button" class="move-link-btn" data-inspect-move="${esc(h.move)}">${esc(h.move)}</button>
                     <div class="small muted">${esc(h.note)}</div>
                   </div>
                   <span class="lvl-badge" style="height:fit-content;white-space:nowrap">${h.cost} Shard</span>
@@ -3328,6 +3464,9 @@
         <div class="mode-switch" role="group" aria-label="Mục tra cứu">
           <button class="mode-btn ${sub === 'typechart' ? 'active' : ''}" data-guide-sub="typechart" aria-pressed="${sub === 'typechart'}">
             ${I.svg('grid', 14)} Bảng Hệ Gen 5
+          </button>
+          <button class="mode-btn ${sub === 'moves' ? 'active' : ''}" data-guide-sub="moves" aria-pressed="${sub === 'moves'}">
+            ${I.svg('zap', 14)} Chiêu Thức (559)
           </button>
           <button class="mode-btn ${sub === 'tms' ? 'active' : ''}" data-guide-sub="tms" aria-pressed="${sub === 'tms'}">
             ${I.svg('disc', 14)} TM / HM
@@ -3380,6 +3519,61 @@
     const tmTypeSel = document.getElementById('guideTmTypeSelect');
     if (tmTypeSel) {
       tmTypeSel.addEventListener('change', () => { guideTmType = tmTypeSel.value; render(); });
+    }
+
+    const refreshMovesDexOnly = () => {
+      const slot = document.getElementById('guideMoveGridSlot');
+      if (!slot) return;
+      slot.innerHTML = renderMovesDexGridHtml();
+      const moreBtn = document.getElementById('btnMovesShowMore');
+      if (moreBtn) {
+        moreBtn.addEventListener('click', () => {
+          guideMoveLimit += 80;
+          refreshMovesDexOnly();
+        });
+      }
+    };
+    const mvSearch = document.getElementById('guideMoveSearchInput');
+    if (mvSearch) {
+      mvSearch.addEventListener('input', () => {
+        guideMoveSearch = mvSearch.value;
+        guideMoveLimit = 60;
+        refreshMovesDexOnly();
+      });
+    }
+    const mvTypeSel = document.getElementById('guideMoveTypeSelect');
+    if (mvTypeSel) {
+      mvTypeSel.addEventListener('change', () => {
+        guideMoveType = mvTypeSel.value;
+        guideMoveLimit = 60;
+        refreshMovesDexOnly();
+      });
+    }
+    const mvSortSel = document.getElementById('guideMoveSortSelect');
+    if (mvSortSel) {
+      mvSortSel.addEventListener('change', () => {
+        guideMoveSort = mvSortSel.value;
+        refreshMovesDexOnly();
+      });
+    }
+    document.querySelectorAll('[data-mv-cat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        guideMoveCat = btn.dataset.mvCat;
+        guideMoveLimit = 60;
+        document.querySelectorAll('[data-mv-cat]').forEach(b => {
+          const act = b.dataset.mvCat === guideMoveCat;
+          b.classList.toggle('active', act);
+          b.setAttribute('aria-pressed', String(act));
+        });
+        refreshMovesDexOnly();
+      });
+    });
+    const initMoreBtn = document.getElementById('btnMovesShowMore');
+    if (initMoreBtn) {
+      initMoreBtn.addEventListener('click', () => {
+        guideMoveLimit += 80;
+        refreshMovesDexOnly();
+      });
     }
 
     const refreshAbilitiesOnly = () => {
@@ -3706,8 +3900,124 @@
       }
     });
 
-    // Dismiss dropdowns on click outside
+    // Global Move Detail Modal (works on any [data-inspect-move] across all tabs!)
+    let moveModalEl = null;
+    function closeMoveModal() {
+      if (moveModalEl) moveModalEl.hidden = true;
+    }
+    function openMoveModal(idOrName) {
+      if (!MD) return;
+      const mv = MD.get(idOrName);
+      if (!mv) return;
+      if (!moveModalEl) {
+        moveModalEl = document.createElement('div');
+        moveModalEl.id = 'moveModalBackdrop';
+        moveModalEl.className = 'move-modal-backdrop';
+        moveModalEl.setAttribute('role', 'dialog');
+        moveModalEl.setAttribute('aria-modal', 'true');
+        moveModalEl.hidden = true;
+        moveModalEl.addEventListener('click', ev => {
+          if (ev.target === moveModalEl) closeMoveModal();
+        });
+        document.body.appendChild(moveModalEl);
+      }
+
+      const catLabel = mv.category === 'phys' ? 'Vật lý (dùng Atk)' : (mv.category === 'spec' ? 'Đặc biệt (dùng SpA)' : 'Hỗ trợ (Status)');
+      const accTxt = mv.acc ? `${mv.acc}%` : (mv.neverMiss ? 'Chắc trúng' : '—');
+      const bpCls = mv.power >= 100 ? 'top' : (mv.power >= 75 ? 'hi' : '');
+      const seTypes = mv.category !== 'stat' ? window.W2_TYPES.filter(def => TC.getSingleMult(mv.type, def) >= 2) : [];
+      const resTypes = mv.category !== 'stat' ? window.W2_TYPES.filter(def => TC.getSingleMult(mv.type, def) === 0.5) : [];
+      const immTypes = mv.category !== 'stat' ? window.W2_TYPES.filter(def => TC.getSingleMult(mv.type, def) === 0) : [];
+
+      moveModalEl.innerHTML = `
+        <div class="move-modal-card">
+          <div class="move-modal-head">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <h3 id="moveModalTitle" style="margin:0;font-family:var(--font-heading);font-size:18px">${esc(mv.name)}</h3>
+                <span class="small muted mono">#${mv.id}</span>
+                ${mv.priority !== 0 ? `<span class="move-pri-badge">${mv.priority > 0 ? `Ưu tiên +${mv.priority}` : `Đi sau ${mv.priority}`}</span>` : ''}
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px">
+                ${typePill(mv.type, '', 'type-pill-lg')}
+                <span class="mv-cat-pill ${mv.category}">${catLabel}</span>
+              </div>
+            </div>
+            <button type="button" class="icon-btn" id="btnCloseMoveModal" aria-label="Đóng chi tiết chiêu thức">${I.svg('x', 16)}</button>
+          </div>
+
+          <div class="move-dex-stats">
+            <div class="move-stat-box">
+              <span class="move-stat-label">Sức mạnh (BP)</span>
+              <span class="move-stat-val ${bpCls}">${mv.power > 0 ? mv.power : '—'}</span>
+            </div>
+            <div class="move-stat-box">
+              <span class="move-stat-label">Chính xác</span>
+              <span class="move-stat-val" style="font-size:13px">${accTxt}</span>
+            </div>
+            <div class="move-stat-box">
+              <span class="move-stat-label">PP (Gen 5)</span>
+              <span class="move-stat-val">${mv.pp || '—'}</span>
+            </div>
+          </div>
+
+          <div class="move-modal-effect">
+            <div class="small muted" style="font-weight:700;margin-bottom:4px">Tác dụng (chuẩn Pokémon White 2):</div>
+            <div>${esc(mv.effect)}</div>
+          </div>
+
+          ${mv.category !== 'stat' ? `
+            <div style="display:flex;flex-direction:column;gap:6px">
+              ${seTypes.length ? `<div class="small" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><strong style="color:var(--good-ink)">Đánh 2x lên:</strong> ${seTypes.map(t => typePill(t)).join('')}</div>` : '<div class="small muted">Không đánh 2x lên hệ nào (sát thương trung tính).</div>'}
+              ${resTypes.length ? `<div class="small" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><strong style="color:var(--warn-ink)">Bị kháng ½x:</strong> ${resTypes.map(t => typePill(t)).join('')}</div>` : ''}
+              ${immTypes.length ? `<div class="small" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><strong style="color:var(--danger-ink)">Vô hiệu 0x:</strong> ${immTypes.map(t => typePill(t)).join('')}</div>` : ''}
+            </div>
+          ` : ''}
+
+          ${(mv.tmCode || mv.tutorCost) ? `
+            <div class="small" style="background:var(--bg-well);border:1px solid var(--border-subtle);border-radius:var(--radius-sm);padding:8px 10px">
+              ${mv.tmCode ? `<div><strong>Nguồn TM/HM:</strong> <span class="mono">${esc(mv.tmCode)}</span>${mv.tmWhere ? ` — ${esc(mv.tmWhere)}` : ''}</div>` : ''}
+              ${mv.tutorCost ? `<div><strong>Move Tutor:</strong> ${esc(mv.tutorCost)}${mv.tutorCity ? ` tại ${esc(mv.tutorCity)}` : ''}</div>` : ''}
+            </div>
+          ` : ''}
+
+          <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-sm" id="btnOpenMoveInDex">${I.svg('zap', 13)} Mở trong Từ điển Chiêu thức</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnOkMoveModal">Đóng</button>
+          </div>
+        </div>
+      `;
+
+      moveModalEl.hidden = false;
+      const btnX = document.getElementById('btnCloseMoveModal');
+      const btnOk = document.getElementById('btnOkMoveModal');
+      const btnDex = document.getElementById('btnOpenMoveInDex');
+      if (btnX) btnX.addEventListener('click', closeMoveModal);
+      if (btnOk) btnOk.addEventListener('click', closeMoveModal);
+      if (btnDex) {
+        btnDex.addEventListener('click', () => {
+          closeMoveModal();
+          guideMoveSearch = mv.name;
+          guideMoveType = 'all';
+          guideMoveCat = 'all';
+          S.data.activeTab = 'guides';
+          S.data.activeGuideSubtab = 'moves';
+          S.save();
+          render();
+          const inp = document.getElementById('guideMoveSearchInput');
+          if (inp) inp.focus();
+        });
+      }
+    }
+
+    // Dismiss dropdowns & handle global [data-inspect-move] clicks
     document.addEventListener('click', e => {
+      const mvBtn = e.target.closest('[data-inspect-move]');
+      if (mvBtn) {
+        e.preventDefault();
+        openMoveModal(mvBtn.dataset.inspectMove);
+        return;
+      }
       if (!e.target.closest('.search-wrap')) {
         document.querySelectorAll('.autocomplete-list').forEach(el => { el.style.display = 'none'; });
       }
@@ -3716,12 +4026,16 @@
       }
     });
 
-    // Keyboard shortcuts: 1-4 tabs, / search, Esc close dropdowns
+    // Keyboard shortcuts: 1-4 tabs, / search, Esc close modals/dropdowns
     document.addEventListener('keydown', e => {
       const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
       const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
 
       if (e.key === 'Escape') {
+        if (moveModalEl && !moveModalEl.hidden) {
+          closeMoveModal();
+          return;
+        }
         document.querySelectorAll('.autocomplete-list').forEach(el => { el.style.display = 'none'; });
         closeMoreMenu();
         return;
@@ -3738,6 +4052,7 @@
         const searchEl = document.getElementById('wildSearchInput')
           || document.getElementById('teamAddInput')
           || document.getElementById('routeSearchInput')
+          || document.getElementById('guideMoveSearchInput')
           || document.getElementById('guideAbilitySearchInput');
         if (searchEl) {
           searchEl.focus();
