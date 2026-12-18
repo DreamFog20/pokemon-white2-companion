@@ -12,6 +12,7 @@
   const SC = window.W2StatCalc;
   const MA = window.W2MoveAdvisor;
   const AB = window.W2AbilityDB;
+  const EV = window.W2EvoDB;
   const I = window.W2Icons;
 
   const FRIENDSHIP_EVO_IDS = new Set([42, 133, 298, 447, 527, 541]);
@@ -408,6 +409,114 @@
       isFormPreview: false,
       boss
     };
+  }
+
+  function renderEvoNodeHtml(node, currentId) {
+    const p = DB.findLocal(String(node.id));
+    if (!p) return '';
+    const isCur = Number(node.id) === Number(currentId);
+    const numStr = '#' + String(p.id).padStart(4, '0');
+    const url = DB.getSpriteUrl(p.id, p.name);
+    const arrowSvg = `<svg class="ico" width="22" height="14" viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="7" x2="21" y2="7"/><polyline points="15 2 21 7 15 12"/></svg>`;
+
+    const selfHtml = `
+      <button type="button" class="evo-node ${isCur ? 'current' : ''}" data-evo-inspect="${p.id}"
+        title="${isCur ? `${esc(p.name)} (đang xem)` : `Bấm để soi hệ & chỉ số của ${esc(p.name)}`}">
+        <div class="evo-sprite">
+          <img src="${url}" alt="${esc(p.name)}" width="56" height="56" loading="lazy" />
+        </div>
+        <div class="evo-num mono">${numStr}</div>
+        <div class="evo-name">${esc(p.name)}</div>
+        <div class="evo-types">${p.types.map(t => typePill(t)).join('')}</div>
+      </button>
+    `;
+
+    if (!node.children || node.children.length === 0) {
+      return selfHtml;
+    }
+
+    if (node.children.length === 1) {
+      const child = node.children[0];
+      return `
+        <div class="evo-tree">
+          ${selfHtml}
+          <div class="evo-step">
+            <div class="evo-arrow">${arrowSvg}</div>
+            <div class="evo-cond">(${esc(child.cond)})</div>
+          </div>
+          ${renderEvoNodeHtml(child, currentId)}
+        </div>
+      `;
+    }
+
+    return `
+      <div class="evo-tree">
+        ${selfHtml}
+        <div class="evo-branches">
+          ${node.children.map(child => `
+            <div class="evo-branch-row">
+              <div class="evo-step">
+                <div class="evo-arrow">${arrowSvg}</div>
+                <div class="evo-cond">(${esc(child.cond)})</div>
+              </div>
+              ${renderEvoNodeHtml(child, currentId)}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderEvolutionChartHtml(speciesId, compact = false, extraNote = '') {
+    if (!EV || !speciesId) return '';
+    const hasEvo = EV.hasEvolution(speciesId);
+    const tree = hasEvo ? EV.getTree(speciesId) : null;
+    const p = DB.findLocal(String(speciesId));
+    const pName = p ? p.name : `#${speciesId}`;
+
+    if (!hasEvo) {
+      const cleanNote = String(extraNote || '').replace(/^Không tiến hóa\s*[-–—]?\s*/i, '').replace(/^\((.+)\)$/, '$1').trim();
+      return `
+        <div class="evo-chart-section ${compact ? 'evo-chart-compact' : ''}">
+          <div class="panel-header" style="margin-bottom:6px">
+            <h3 class="panel-title" style="font-size:${compact ? '12.5px' : '14.5px'}">${I.svg('dna', compact ? 13 : 15)} Chuỗi Tiến Hóa</h3>
+          </div>
+          <div class="evo-none-note">${esc(pName)} không tiến hóa.${cleanNote ? ` <span style="color:var(--ink-secondary)">${esc(cleanNote)}</span>` : ''}</div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="evo-chart-section ${compact ? 'evo-chart-compact' : ''}">
+        <div class="panel-header" style="margin-bottom:6px">
+          <h3 class="panel-title" style="font-size:${compact ? '12.5px' : '14.5px'}">${I.svg('dna', compact ? 13 : 15)} Chuỗi Tiến Hóa (Chuẩn White 2)</h3>
+          <span class="small muted">Bấm vào từng dạng để soi hệ</span>
+        </div>
+        <div class="evo-chart-scroll">
+          ${renderEvoNodeHtml(tree, speciesId)}
+        </div>
+        ${extraNote ? `<div class="small muted" style="margin-top:4px"><strong style="color:var(--ink-secondary)">Mẹo White 2:</strong> ${esc(extraNote)}</div>` : ''}
+      </div>
+    `;
+  }
+
+  function bindEvoInspectButtons(container = document) {
+    container.querySelectorAll('[data-evo-inspect]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = DB.findLocal(btn.dataset.evoInspect);
+        if (!p) return;
+        S.data.activeTab = 'battle';
+        S.data.battleMode = 'wild';
+        S.data.customEnemy = p;
+        wildSearchQuery = p.name;
+        wildAbilityOverride = (p.abilities && p.abilities[0]) || '';
+        bossFormPreview = null;
+        S.save();
+        render();
+        const detail = document.getElementById('enemyDetailSlot');
+        if (detail) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
   }
 
   function renderMoveRecRowHtml(m, rec, curStage) {
@@ -1097,18 +1206,19 @@
           })() : ''}
         </div>
 
+        ${renderEvolutionChartHtml(enemy.id, false, enemy.evo || '')}
+
         ${hasDetails ? `
           <details class="collapsible-panel">
             <summary class="collapsible-summary">
-              <span>Chỉ số gốc, Tiến hóa &amp; Build gợi ý</span>
+              <span>Chỉ số gốc &amp; Build gợi ý</span>
               ${roleInfo ? `<span class="small muted mono">${esc(roleInfo.role)} · BST ${roleInfo.bst}</span>` : ''}
             </summary>
             <div class="collapsible-body">
               ${statsHtml}
-              ${enemy.evo || enemy.build ? `
+              ${enemy.build ? `
                 <div class="evo-tip-box">
-                  ${enemy.evo ? `<div><strong>Tiến hóa:</strong> ${esc(enemy.evo)}</div>` : ''}
-                  ${enemy.build ? `<div style="margin-top:4px"><strong>Build gợi ý:</strong> ${esc(enemy.build)}</div>` : ''}
+                  <div><strong>Build gợi ý:</strong> ${esc(enemy.build)}</div>
                 </div>
               ` : ''}
             </div>
@@ -1127,6 +1237,9 @@
   }
 
   function bindEnemyDetailEvents() {
+    const slot = document.getElementById('enemyDetailSlot');
+    if (slot) bindEvoInspectButtons(slot);
+
     const btnGoTeam = document.getElementById('btnGoTeam');
     if (btnGoTeam) btnGoTeam.addEventListener('click', () => {
       S.data.activeTab = 'team';
@@ -1791,10 +1904,11 @@
                         `;
                       })()}
 
-                      ${(dex.evo || dex.build) ? `
-                        <div class="evo-tip-box">
-                          ${dex.evo ? `<div><strong>Tiến hóa:</strong> ${esc(dex.evo)}</div>` : ''}
-                          ${dex.build ? `<div style="margin-top:4px"><strong>Build W2:</strong> ${esc(dex.build)}</div>` : ''}
+                      ${renderEvolutionChartHtml(m.id, true, dex.evo || '')}
+
+                      ${dex.build ? `
+                        <div class="evo-tip-box" style="margin-top:8px">
+                          <div><strong>Build W2:</strong> ${esc(dex.build)}</div>
                         </div>
                       ` : ''}
                     </div>
@@ -2133,7 +2247,10 @@
     bindPcBoxGridEvents();
     bindTeamAnalyticsEvents();
     const gridSlot = document.getElementById('teamGridSlot');
-    if (gridSlot) bindSimMoveButtons(gridSlot);
+    if (gridSlot) {
+      bindSimMoveButtons(gridSlot);
+      bindEvoInspectButtons(gridSlot);
+    }
   }
 
   async function doTeamApiAdd(query) {

@@ -7,7 +7,7 @@
     "dev": "node server.js",
     "start": "node server.js",
     "build": "node --check server.js",
-    "lint": "node --check server.js && node --check js/icons.js && node --check js/data-types.js && node --check js/data-gen5-tables.js && node --check js/data-learnsets.js && node --check js/move-advisor.js && node --check js/data-pokedex-649.js && node --check js/data-pokemon.js && node --check js/data-bosses.js && node --check js/data-world.js && node --check js/data-abilities.js && node --check js/state.js && node --check js/sav-parser.js && node --check js/app.js"
+    "lint": "node --check server.js && node --check js/icons.js && node --check js/data-types.js && node --check js/data-gen5-tables.js && node --check js/data-learnsets.js && node --check js/move-advisor.js && node --check js/data-pokedex-649.js && node --check js/data-pokemon.js && node --check js/data-bosses.js && node --check js/data-world.js && node --check js/data-abilities.js && node --check js/data-evolutions.js && node --check js/state.js && node --check js/sav-parser.js && node --check js/app.js"
   },
   "dependencies": {
     "express": "^4.21.2"
