@@ -431,7 +431,7 @@
     };
   }
 
-  function renderEvoNodeHtml(node, currentId) {
+  function renderEvoNodeHtml(node, currentId, teamUid = null) {
     const p = DB.findLocal(String(node.id));
     if (!p) return '';
     const isCur = Number(node.id) === Number(currentId);
@@ -439,9 +439,14 @@
     const url = DB.getSpriteUrl(p.id, p.name);
     const arrowSvg = `<svg class="ico" width="22" height="14" viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="7" x2="21" y2="7"/><polyline points="15 2 21 7 15 12"/></svg>`;
 
+    const actionAttrs = teamUid
+      ? (isCur
+        ? `disabled aria-current="true" title="${esc(p.name)} (dạng hiện tại trong team)"`
+        : `data-team-evolve-uid="${esc(teamUid)}" data-evolve-target="${p.id}" title="Bấm để tiến hóa / chuyển thẳng sang ${esc(p.name)} (giữ nguyên Lv, chiêu, Nature & vật phẩm)"`)
+      : `data-evo-inspect="${p.id}" title="${isCur ? `${esc(p.name)} (đang xem)` : `Bấm để soi hệ & chỉ số của ${esc(p.name)}`}"`;
+
     const selfHtml = `
-      <button type="button" class="evo-node ${isCur ? 'current' : ''}" data-evo-inspect="${p.id}"
-        title="${isCur ? `${esc(p.name)} (đang xem)` : `Bấm để soi hệ & chỉ số của ${esc(p.name)}`}">
+      <button type="button" class="evo-node ${isCur ? 'current' : ''}" ${actionAttrs}>
         <div class="evo-sprite">
           <img src="${url}" alt="${esc(p.name)}" width="56" height="56" loading="lazy" />
         </div>
@@ -464,7 +469,7 @@
             <div class="evo-arrow">${arrowSvg}</div>
             <div class="evo-cond">(${esc(child.cond)})</div>
           </div>
-          ${renderEvoNodeHtml(child, currentId)}
+          ${renderEvoNodeHtml(child, currentId, teamUid)}
         </div>
       `;
     }
@@ -479,7 +484,7 @@
                 <div class="evo-arrow">${arrowSvg}</div>
                 <div class="evo-cond">(${esc(child.cond)})</div>
               </div>
-              ${renderEvoNodeHtml(child, currentId)}
+              ${renderEvoNodeHtml(child, currentId, teamUid)}
             </div>
           `).join('')}
         </div>
@@ -487,7 +492,7 @@
     `;
   }
 
-  function renderEvolutionChartHtml(speciesId, compact = false, extraNote = '') {
+  function renderEvolutionChartHtml(speciesId, compact = false, extraNote = '', teamUid = null) {
     if (!EV || !speciesId) return '';
     const hasEvo = EV.hasEvolution(speciesId);
     const tree = hasEvo ? EV.getTree(speciesId) : null;
@@ -510,10 +515,10 @@
       <div class="evo-chart-section ${compact ? 'evo-chart-compact' : ''}">
         <div class="panel-header" style="margin-bottom:6px">
           <h3 class="panel-title" style="font-size:${compact ? '12.5px' : '14.5px'}">${I.svg('dna', compact ? 13 : 15)} Chuỗi Tiến Hóa (Chuẩn White 2)</h3>
-          <span class="small muted">Bấm vào từng dạng để soi hệ</span>
+          <span class="small muted">${teamUid ? 'Bấm vào dạng bất kỳ để tiến hóa / đổi trực tiếp' : 'Bấm vào từng dạng để soi hệ'}</span>
         </div>
         <div class="evo-chart-scroll">
-          ${renderEvoNodeHtml(tree, speciesId)}
+          ${renderEvoNodeHtml(tree, speciesId, teamUid)}
         </div>
         ${extraNote ? `<div class="small muted" style="margin-top:4px"><strong style="color:var(--ink-secondary)">Mẹo White 2:</strong> ${esc(extraNote)}</div>` : ''}
       </div>
@@ -1975,6 +1980,125 @@
     return html;
   }
 
+  function isEvoConditionReady(m, cond) {
+    if (!m || !cond) return false;
+    const lvMatch = String(cond).match(/^Lv\.\s*(\d+)/i);
+    if (lvMatch && Number(m.level) >= Number(lvMatch[1])) return true;
+    if (/Friendship/i.test(cond) && typeof m.friendship === 'number' && m.friendship >= 220) return true;
+    return false;
+  }
+
+  function renderTeamQuickEvolveHtml(m) {
+    if (!EV || m.isEgg) return '';
+    const nextEvos = EV.getNextEvolutions(m.id);
+    if (!nextEvos.length) return '';
+
+    if (nextEvos.length === 1) {
+      const evo = nextEvos[0];
+      const target = DB.findLocal(String(evo.id));
+      if (!target) return '';
+      const ready = isEvoConditionReady(m, evo.cond);
+      return `
+        <div class="team-evo-bar" data-evo-bar-uid="${m.uid}">
+          <button type="button" class="evo-action-btn single ${ready ? 'ready' : ''}"
+            data-team-evolve-uid="${m.uid}" data-evolve-target="${target.id}" data-evo-cond="${esc(evo.cond)}"
+            title="Tiến hóa ${esc(m.name)} thành ${esc(target.name)} ngay tại chỗ — giữ nguyên Lv, 4 chiêu, Nature, vật phẩm & chỉ số IV/EV">
+            <span class="evo-action-main">
+              ${I.svg('sparkles', 13)}
+              <span>Tiến hóa →</span>
+              <img src="${DB.getSpriteUrl(target.spriteId || target.id, target.name)}" alt="" width="22" height="22" loading="lazy" />
+              <strong>${esc(target.name)}</strong>
+              <span class="evo-cond-pill">(${esc(evo.cond)})</span>
+            </span>
+            <span class="evo-ready-tag" ${ready ? '' : 'hidden'}>Đủ điều kiện</span>
+          </button>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="team-evo-bar" data-evo-bar-uid="${m.uid}">
+        <span class="small muted" style="font-weight:600">${I.svg('sparkles', 12)} Tiến hóa nhanh (giữ nguyên Lv, chiêu &amp; Nature):</span>
+        <div class="team-evo-pills">
+          ${nextEvos.map(evo => {
+            const target = DB.findLocal(String(evo.id));
+            if (!target) return '';
+            const ready = isEvoConditionReady(m, evo.cond);
+            return `
+              <button type="button" class="evo-action-btn ${ready ? 'ready' : ''}"
+                data-team-evolve-uid="${m.uid}" data-evolve-target="${target.id}" data-evo-cond="${esc(evo.cond)}"
+                title="Tiến hóa thành ${esc(target.name)} (${esc(evo.cond)}) — giữ nguyên Lv, chiêu, Nature & vật phẩm">
+                <img src="${DB.getSpriteUrl(target.spriteId || target.id, target.name)}" alt="" width="22" height="22" loading="lazy" />
+                <span>${esc(target.name)}</span>
+                <span class="evo-ready-tag" ${ready ? '' : 'hidden'}>Đủ</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function isDescendantSpecies(ancestorId, targetId) {
+    let cur = Number(targetId);
+    const seen = new Set();
+    while (window.W2_EVO_EDGES && window.W2_EVO_EDGES[cur] && !seen.has(cur)) {
+      seen.add(cur);
+      const parent = Number(window.W2_EVO_EDGES[cur][0]);
+      if (parent === Number(ancestorId)) return true;
+      cur = parent;
+    }
+    return false;
+  }
+
+  function evolveTeamMemberInPlace(uid, targetId) {
+    const m = S.data.team.find(x => x.uid === uid);
+    const target = DB.findLocal(String(targetId));
+    if (!m || !target || Number(m.id) === Number(target.id)) return;
+
+    const oldName = m.name;
+    const oldId = m.id;
+    const oldDex = DB.findLocal(m.name) || DB.findLocal(String(m.id));
+    const newAbs = target.abilities || [];
+    let nextAbility = newAbs[0] || '';
+    if (m.ability && newAbs.includes(m.ability)) {
+      nextAbility = m.ability;
+    } else if (oldDex && Array.isArray(oldDex.abilities)) {
+      const slotIdx = oldDex.abilities.indexOf(m.ability);
+      if (slotIdx >= 0 && newAbs[slotIdx]) nextAbility = newAbs[slotIdx];
+    }
+
+    const targetTypeSet = new Set(target.types || []);
+    let nextMoveTypes;
+    if (Array.isArray(m.moves) && m.moves.length > 0) {
+      const fromReal = m.moves
+        .filter(mv => mv && mv.category !== 'stat' && mv.type && !targetTypeSet.has(mv.type))
+        .map(mv => mv.type);
+      const extraSim = (m.moveTypes || []).filter(t => !targetTypeSet.has(t));
+      nextMoveTypes = [...new Set([...fromReal, ...extraSim])];
+    } else {
+      nextMoveTypes = (m.moveTypes || []).filter(t => !targetTypeSet.has(t));
+    }
+
+    S.updateTeamMember(uid, {
+      id: target.id,
+      spriteId: target.spriteId || null,
+      name: target.name,
+      types: [...target.types],
+      ability: nextAbility,
+      baseStats: target.stats ? [...target.stats] : null,
+      realStats: null,
+      moveTypes: nextMoveTypes
+    });
+
+    const isForward = isDescendantSpecies(oldId, target.id);
+    const typeStr = target.types.map(t => window.W2_TYPE_META[t] ? window.W2_TYPE_META[t].vi : t).join('/');
+    toast(isForward
+      ? `${oldName} đã tiến hóa thành ${target.name} (${typeStr})! Giữ nguyên Lv.${m.level}, chiêu thức & vật phẩm.`
+      : `Đã chuyển ${oldName} → ${target.name} (${typeStr}) — giữ nguyên Lv.${m.level}, chiêu thức & vật phẩm.`);
+    render();
+  }
+
   function renderTeamTab() {
     const cap = S.getCurrentStageCap();
     const hasPcBox = S.data.pcBox && S.data.pcBox.length > 0;
@@ -2066,6 +2190,7 @@
                   </div>
 
                   ${!m.isEgg ? `
+                    ${renderTeamQuickEvolveHtml(m)}
                     ${(() => {
                       const forms = DB.getForms(m.id);
                       if (forms.length <= 1) return '';
@@ -2204,7 +2329,7 @@
                         `;
                       })()}
 
-                      ${renderEvolutionChartHtml(m.id, true, dex.evo || '')}
+                      ${renderEvolutionChartHtml(m.id, true, dex.evo || '', m.uid)}
 
                       <div style="margin-top:8px">
                         <button type="button" class="btn btn-sm" style="width:100%" data-open-moveset="${esc(m.name)}">
@@ -2433,6 +2558,17 @@
       });
     });
 
+    const refreshEvoReadyBadges = (uid) => {
+      const m = S.data.team.find(x => x.uid === uid);
+      if (!m) return;
+      document.querySelectorAll(`[data-evo-bar-uid="${uid}"] [data-team-evolve-uid="${uid}"]`).forEach(btn => {
+        const ready = isEvoConditionReady(m, btn.dataset.evoCond || '');
+        btn.classList.toggle('ready', ready);
+        const tag = btn.querySelector('.evo-ready-tag');
+        if (tag) tag.hidden = !ready;
+      });
+    };
+
     const statNames = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
     const applyLevelPartial = (inp, clampInput) => {
       const uid = inp.dataset.levelUid;
@@ -2461,6 +2597,7 @@
           }
         }
       }
+      refreshEvoReadyBadges(uid);
       refreshTeamAnalyticsPartial();
     };
     document.querySelectorAll('[data-level-uid]').forEach(inp => {
@@ -2630,6 +2767,7 @@
             fSlot.innerHTML = '';
           }
         }
+        refreshEvoReadyBadges(uid);
         refreshTeamAnalyticsPartial();
       });
     });
@@ -2739,6 +2877,13 @@
     bindTeamAnalyticsEvents();
     const gridSlot = document.getElementById('teamGridSlot');
     if (gridSlot) {
+      gridSlot.querySelectorAll('[data-team-evolve-uid]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const uid = btn.dataset.teamEvolveUid;
+          const targetId = Number(btn.dataset.evolveTarget);
+          if (uid && targetId) evolveTeamMemberInPlace(uid, targetId);
+        });
+      });
       bindSimMoveButtons(gridSlot);
       bindEvoInspectButtons(gridSlot);
       gridSlot.querySelectorAll('[data-open-moveset]').forEach(btn => {
