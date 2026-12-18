@@ -834,18 +834,23 @@ body.compact-mode .nav-bar {
 /* ---------- Tab 1: Battle Helper ---------- */
 .mode-switch {
   display: inline-flex;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
   background: var(--bg-well);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   padding: 3px;
   gap: 3px;
 }
+.mode-switch::-webkit-scrollbar { display: none; }
 
 .mode-btn {
   border: none;
   background: transparent;
   padding: 6px 12px;
-  min-height: 32px;
+  min-height: 34px;
   border-radius: 6px;
   font-weight: 700;
   font-size: 12.5px;
@@ -854,6 +859,8 @@ body.compact-mode .nav-bar {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
@@ -2721,4 +2728,254 @@ button.move-chip:hover {
   font-size: 13px;
   line-height: 1.5;
   color: var(--ink-primary);
+}
+
+/* ============================================================================
+   V3.0: Brand Game Badge, Onboarding Banner, Team Reorder/Swap & Mobile UX
+   ============================================================================ */
+.brand-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.brand-game-badge {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+#enemyDetailSlot {
+  scroll-margin-top: calc(var(--header-h, 56px) + 56px);
+}
+
+/* Dismissible First-Run Onboarding Banner */
+.onboarding-banner {
+  background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-well) 100%);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.onboarding-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.onboarding-title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.onboarding-paths {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 720px) {
+  .onboarding-paths { grid-template-columns: 1fr; }
+}
+.onboarding-path-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.starter-pick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.starter-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--bg-well);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  padding: 4px 10px 4px 5px;
+  min-height: 36px;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.starter-pick-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.starter-pick-btn img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+/* Team Slot Ordering (1..6) & PC Box Lossless Swap */
+.slot-order-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.slot-num-badge {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--bg-well);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-muted);
+}
+.slot-num-badge.lead {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+.slot-move-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-well);
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+.slot-move-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.slot-move-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.pcbox-swap-picker {
+  margin-top: 8px;
+  padding: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--accent-border);
+  border-radius: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pcbox-swap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.pcbox-swap-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  min-height: 34px;
+  border-radius: 6px;
+  background: var(--bg-well);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+}
+.pcbox-swap-opt:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.pcbox-swap-opt img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+.pcbox-swap-opt span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Help Modal Keyboard Badges */
+.help-kbd {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-primary);
+}
+.help-section {
+  background: var(--bg-well);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Routes Info Banner */
+.routes-info-note {
+  background: var(--bg-well);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 11px;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+/* Mobile Polish: Tighter Chrome + >= 40px Touch Targets */
+@media (max-width: 640px) {
+  .header-inner { padding: 7px 10px; gap: 6px; }
+  .brand-title { font-size: 14.5px; }
+  .status-strip { padding: 6px 10px; gap: 8px; font-size: 12px; margin-bottom: 10px; }
+  .btn-sm,
+  .filter-tab,
+  .boss-pill,
+  .mode-btn,
+  .form-pill,
+  .evo-action-btn,
+  button.move-chip {
+    min-height: 38px;
+  }
+  .slot-move-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .pcbox-swap-grid { grid-template-columns: 1fr; }
 }

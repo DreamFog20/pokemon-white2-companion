@@ -6,6 +6,11 @@
   <title>Unova Tactical Dex — Pokémon White 2 Companion</title>
   <meta name="description" content="Công cụ hỗ trợ chơi Pokémon White 2 (Gen 5): đọc trực tiếp file save .sav (Party + 24 PC Boxes), Ma trận Kế Hoạch Đánh Boss, Challenge Mode, Speed Check, Cố vấn lấp lỗ hổng đội hình, Nuzlocke và tra cứu TM/Move Tutor." />
   <meta name="theme-color" content="#060a14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="White 2 Dex" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/unova-dex.png" />
   <meta property="og:title" content="Unova Tactical Dex — Pokémon White 2 Companion" />
   <meta property="og:description" content="Soi khắc hệ chuẩn 17 hệ Gen 5, đọc trực tiếp file .sav DSi/giả lập, phân công đánh Boss, Speed Check và tìm Pokémon độc quyền Pokémon White 2." />
   <meta property="og:type" content="website" />
@@ -40,7 +45,10 @@
             <line x1="15" y1="12" x2="21" y2="12"/>
           </svg>
         </div>
-        <h1 class="brand-title">Unova Tactical Dex</h1>
+        <div class="brand-name-wrap">
+          <h1 class="brand-title">Unova Tactical Dex</h1>
+          <span class="brand-game-badge" title="Thiết kế riêng cho Pokémon White 2 (Gen 5)">White 2</span>
+        </div>
       </div>
 
       <div class="header-controls">
@@ -63,6 +71,10 @@
         <button id="btnThemeToggle" class="icon-btn" aria-label="Chuyển giao diện Sáng hoặc Tối" title="Chuyển giao diện Sáng / Tối">
           <span class="btn-ico" id="themeIcoSlot"></span>
           <span id="themeTextSlot" class="btn-label-hide-sm">Sáng</span>
+        </button>
+
+        <button id="btnHelpModal" class="icon-btn" aria-label="Hướng dẫn nhanh, cách lấy file .sav và phím tắt" title="Hướng dẫn &amp; Phím tắt (?)">
+          <span class="btn-ico" data-static-ico="helpCircle"></span>
         </button>
 
         <div class="menu-wrap">

@@ -320,7 +320,8 @@ window.W2TypeCalc = {
     if (playerMon.isEgg) {
       return { skipped: true, score: -999, verdict: 'Đang là Trứng', verdictClass: 'neutral', notes: [] };
     }
-    if (playerMon.fainted) {
+    const nuzlockeOn = window.W2State ? !!window.W2State.data.nuzlockeMode : true;
+    if (nuzlockeOn && playerMon.fainted) {
       return { skipped: true, score: -999, verdict: 'Đã ngất (Nuzlocke)', verdictClass: 'danger', notes: [] };
     }
 

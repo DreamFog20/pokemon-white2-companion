@@ -228,36 +228,35 @@ window.W2SavParser = (function () {
     };
   }
 
-  function parseArrayBuffer(arrayBuffer) {
-    const bytes = new Uint8Array(arrayBuffer);
-    if (bytes.length < 0x4C000) {
-      throw new Error('File không đúng kích thước save Pokémon White 2 (cần 512 KB / .sav).');
-    }
+  function readSlotCandidate(bytes, dv, base, slotIndex) {
+    if (base + 0x26000 > bytes.length) return null;
+    const versionId = bytes[base + 0x1941F];
+    const magicB2W2 = dv.getUint32(base + 0x25F9C, true) === 0x31053527;
+    const magicBW1 = dv.getUint32(base + 0x23F9C, true) === 0x31053527;
 
-    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const base = 0x00000;
-    const trainerName = readGen5String(dv, base + 0x19404, 8);
-    const hours = dv.getUint16(base + 0x19424, true);
-    const mins = bytes[base + 0x19426];
-    const money = dv.getUint32(base + 0x21100, true);
-    const badgesByte = bytes[base + 0x21104];
-    let badgeCount = 0;
-    for (let bit = 0; bit < 8; bit++) {
-      if ((badgesByte >> bit) & 1) badgeCount++;
+    if (versionId === 20 || versionId === 21 || (magicBW1 && !magicB2W2)) {
+      return { isBW1: true, versionId };
     }
 
     const partyCount = dv.getUint32(base + 0x18E04, true);
-    if (partyCount < 1 || partyCount > 6) {
-      throw new Error('Không đọc được đội hình trong file .sav (kiểm tra đúng bản Black 2 / White 2).');
-    }
+    if (partyCount < 1 || partyCount > 6) return null;
 
     const party = [];
     for (let i = 0; i < partyCount; i++) {
       const mon = decryptMon(bytes, base + 0x18E08 + i * 220, 220);
       if (mon) party.push(mon);
     }
-    if (party.length === 0) {
-      throw new Error('Không giải mã được Pokémon nào trong party.');
+    if (party.length === 0) return null;
+
+    const trainerName = readGen5String(dv, base + 0x19404, 8);
+    const hours = dv.getUint16(base + 0x19424, true);
+    const mins = bytes[base + 0x19426];
+    const secs = bytes[base + 0x19427];
+    const money = dv.getUint32(base + 0x21100, true);
+    const badgesByte = bytes[base + 0x21104];
+    let badgeCount = 0;
+    for (let bit = 0; bit < 8; bit++) {
+      if ((badgesByte >> bit) & 1) badgeCount++;
     }
 
     const pcBox = [];
@@ -273,7 +272,18 @@ window.W2SavParser = (function () {
       }
     }
 
+    const versionName = versionId === 22
+      ? 'Pokémon White 2'
+      : (versionId === 23 ? 'Pokémon Black 2' : 'Pokémon Black 2 / White 2');
+
     return {
+      isBW1: false,
+      slotIndex,
+      magicValid: magicB2W2,
+      saveCounter: magicB2W2 ? dv.getUint32(base + 0x25F94, true) : 0,
+      playtimeSeconds: hours * 3600 + mins * 60 + secs,
+      versionId,
+      versionName,
       trainerName: trainerName || 'Trainer',
       playtime: `${hours}h ${String(mins).padStart(2, '0')}m`,
       money,
@@ -281,6 +291,50 @@ window.W2SavParser = (function () {
       suggestedStage: Math.min(9, badgeCount + 1),
       party,
       pcBox
+    };
+  }
+
+  function parseArrayBuffer(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer);
+    if (bytes.length > 8 * 1024 * 1024) {
+      throw new Error('File quá lớn — có vẻ bạn chọn nhầm file ROM (.nds) thay vì file save (.sav / .dsv 512 KB).');
+    }
+    if (bytes.length < 0x4C000) {
+      throw new Error('File không đúng kích thước save Pokémon White 2 (cần 512 KB, đuôi .sav hoặc .dsv).');
+    }
+
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const c0 = readSlotCandidate(bytes, dv, 0x00000, 0);
+    const c1 = readSlotCandidate(bytes, dv, 0x26000, 1);
+
+    if ((c0 && c0.isBW1) && (!c1 || c1.isBW1)) {
+      throw new Error('File này là save của Pokémon Black 1 / White 1. Công cụ này giải mã & hỗ trợ riêng cho bản Pokémon White 2 / Black 2!');
+    }
+
+    const valid = [c0, c1].filter(c => c && !c.isBW1);
+    if (valid.length === 0) {
+      throw new Error('Không đọc được đội hình Gen 5 trong file này. Hãy kiểm tra đúng file save .sav / .dsv của Pokémon White 2 (hoặc Black 2).');
+    }
+
+    // Prefer valid B2W2 magic, then newer playtime / save counter
+    valid.sort((a, b) =>
+      (Number(b.magicValid) - Number(a.magicValid)) ||
+      (b.playtimeSeconds - a.playtimeSeconds) ||
+      (b.saveCounter - a.saveCounter)
+    );
+
+    const best = valid[0];
+    return {
+      activeSlot: best.slotIndex,
+      versionId: best.versionId,
+      versionName: best.versionName,
+      trainerName: best.trainerName,
+      playtime: best.playtime,
+      money: best.money,
+      badgeCount: best.badgeCount,
+      suggestedStage: best.suggestedStage,
+      party: best.party,
+      pcBox: best.pcBox
     };
   }
 

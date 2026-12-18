@@ -119,7 +119,7 @@
   }
 
   function getActiveCombatTeam() {
-    return S.data.team.filter(m => !m.isEgg && !m.fainted);
+    return S.data.team.filter(m => !m.isEgg && !(S.data.nuzlockeMode && m.fainted));
   }
 
   function computeTeamAnalytics() {
@@ -221,6 +221,12 @@
     const lvlDiff = activeTeam.length ? avgLvl - cap : null;
     const lvlColor = lvlDiff !== null && lvlDiff < -3 ? 'var(--warn-ink)' : 'var(--ink-primary)';
 
+    const hasTeam = activeTeam.length > 0;
+    const holesColor = !hasTeam ? 'var(--ink-muted)' : (holes.length ? 'var(--danger-ink)' : 'var(--good-ink)');
+    const holesTitle = !hasTeam
+      ? 'Thêm Pokémon vào Team để phân tích lỗ hổng phòng thủ'
+      : (holes.length ? 'Lỗ hổng: ' + holes.map(t => window.W2_TYPE_META[t].vi).join(', ') : 'Phòng thủ cân bằng');
+
     return `
       <section class="status-strip" aria-label="Tổng quan nhanh đội hình và tiến độ">
         <div class="status-item">
@@ -232,26 +238,26 @@
 
         <span class="status-sep" aria-hidden="true"></span>
 
-        <div class="status-item" title="${activeTeam.length ? `Level trung bình đội hình so với Level Cap ${cap}` : 'Kéo thả file .sav hoặc thêm Pokémon ở Tab Team'}">
+        <div class="status-item" title="${hasTeam ? `Level trung bình đội hình so với Level Cap ${cap}` : 'Kéo thả file .sav hoặc thêm Pokémon ở Tab Team'}">
           <span class="status-label">Level TB</span>
-          <strong class="mono" style="color:${lvlColor}">${activeTeam.length ? `Lv.${avgLvl}` : '—'}</strong>
+          <strong class="mono" style="color:${lvlColor}">${hasTeam ? `Lv.${avgLvl}` : '—'}</strong>
           <span class="small muted mono">/ Cap ${cap}</span>
         </div>
 
         <span class="status-sep" aria-hidden="true"></span>
 
-        <div class="status-item" title="${holes.length ? 'Lỗ hổng: ' + holes.map(t => window.W2_TYPE_META[t].vi).join(', ') : 'Phòng thủ cân bằng'}">
+        <div class="status-item" title="${esc(holesTitle)}">
           <span class="status-label">Lỗ hổng hệ</span>
-          <strong class="mono" style="color:${holes.length ? 'var(--danger-ink)' : 'var(--good-ink)'}">${holes.length}</strong>
-          ${holes.length ? `<span class="small muted status-hide-xs">(${holes.slice(0, 2).map(t => window.W2_TYPE_META[t].vi).join(', ')})</span>` : ''}
+          <strong class="mono" style="color:${holesColor}">${hasTeam ? holes.length : '—'}</strong>
+          ${hasTeam && holes.length ? `<span class="small muted status-hide-xs">(${holes.slice(0, 2).map(t => window.W2_TYPE_META[t].vi).join(', ')})</span>` : ''}
         </div>
 
         <span class="status-sep" aria-hidden="true"></span>
 
-        <div class="status-item">
+        <div class="status-item" title="${hasTeam ? `Đội hình hiện đánh 2x+ lên ${17 - uncoveredOff.length}/17 hệ Gen 5` : 'Thêm Pokémon vào Team để đo độ phủ tấn công'}">
           <span class="status-label">Phủ 2x</span>
-          <strong class="mono">${activeTeam.length ? 17 - uncoveredOff.length : 0}/17</strong>
-          <span class="small muted status-hide-xs">hệ</span>
+          <strong class="mono" style="color:${hasTeam ? 'var(--ink-primary)' : 'var(--ink-muted)'}">${hasTeam ? `${17 - uncoveredOff.length}/17` : '—'}</strong>
+          ${hasTeam ? '<span class="small muted status-hide-xs">hệ</span>' : ''}
         </div>
       </section>
     `;
@@ -349,6 +355,98 @@
     });
   }
 
+  function renderOnboardingBannerHtml() {
+    if (S.data.team.length > 0 || S.data.dismissedOnboarding) return '';
+    if (S.data.activeTab !== 'battle' && S.data.activeTab !== 'team') return '';
+    const starters = [
+      { key: 'snivy', id: 495, name: 'Snivy', vi: 'Hệ Cỏ' },
+      { key: 'tepig', id: 498, name: 'Tepig', vi: 'Hệ Lửa' },
+      { key: 'oshawott', id: 501, name: 'Oshawott', vi: 'Hệ Nước' }
+    ];
+    return `
+      <section class="onboarding-banner" id="onboardingBanner" aria-label="Bắt đầu nhanh">
+        <div class="onboarding-head">
+          <div>
+            <h2 class="onboarding-title">${I.svg('sparkles', 16)} Chào mừng đến với Unova Tactical Dex (Pokémon White 2)</h2>
+            <div class="small muted" style="margin-top:3px">Soi khắc hệ chuẩn 17 hệ Gen 5, lập kế hoạch đánh 25 Boss, gợi ý chiêu học &amp; đọc thẳng file save <code>.sav</code>. Chọn 1 trong 2 cách để bắt đầu ngay:</div>
+          </div>
+          <button type="button" class="icon-btn" id="btnDismissOnboarding" aria-label="Ẩn bảng chào mừng" title="Ẩn hướng dẫn này">${I.svg('x', 15)}</button>
+        </div>
+        <div class="onboarding-paths">
+          <div class="onboarding-path-card">
+            <div class="small" style="font-weight:700;color:var(--ink-primary)">Cách 1 · Bắt đầu tay (chọn Starter của bạn)</div>
+            <div class="starter-pick-row">
+              ${starters.map(st => `
+                <button type="button" class="starter-pick-btn" data-onboard-starter="${st.key}" data-onboard-name="${st.name}">
+                  <img src="${DB.getSpriteUrl(st.id, st.name)}" alt="" width="24" height="24" />
+                  <span>${st.name}</span>
+                  <span class="small muted">(${st.vi})</span>
+                </button>
+              `).join('')}
+            </div>
+            <div class="small muted">Tự thêm Starter Lv.5 vào Team, chỉnh đội hình Rival Hugh khớp Starter &amp; sẵn sàng đấu Gym 1 Cheren.</div>
+          </div>
+          <div class="onboarding-path-card">
+            <div class="small" style="font-weight:700;color:var(--ink-primary)">Cách 2 · Có sẵn file save White 2 (.sav / .dsv)</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+              <button type="button" class="btn btn-primary btn-sm" id="btnOnboardSav">${I.svg('gamepad', 14)} Chọn file .sav / .dsv</button>
+              <button type="button" class="btn btn-sm" id="btnOnboardSavGuide">${I.svg('helpCircle', 13)} Cách lấy file .sav?</button>
+              <button type="button" class="btn btn-sm" id="btnOnboardSample">${I.svg('zap', 13)} Dùng thử team mẫu</button>
+            </div>
+            <div class="small muted">Tự giải mã 6 Pokémon, 4 chiêu thật, IV/EV, Friendship, số Huy hiệu &amp; toàn bộ 24 PC Boxes (chỉ đọc).</div>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  function bindOnboardingEvents() {
+    const btnDismiss = document.getElementById('btnDismissOnboarding');
+    if (btnDismiss) {
+      btnDismiss.addEventListener('click', () => {
+        S.data.dismissedOnboarding = true;
+        S.save();
+        const el = document.getElementById('onboardingBanner');
+        if (el) el.remove();
+      });
+    }
+    document.querySelectorAll('[data-onboard-starter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.onboardStarter;
+        const name = btn.dataset.onboardName;
+        const p = DB.findLocal(name);
+        if (!p) return;
+        S.data.playerStarter = key;
+        S.data.currentStage = 1;
+        S.data.selectedBossId = 'gym1-cheren';
+        S.data.selectedBossSlot = 0;
+        S.data.bossGroupFilter = 'gym';
+        S.data.dismissedOnboarding = true;
+        S.addToTeam(p, { level: 5 });
+        S.data.activeTab = 'team';
+        S.save();
+        toast(`Đã chọn Starter ${name} (Lv.5) & đặt tiến độ về Gym 1 Cheren!`);
+        render();
+      });
+    });
+    const btnSav = document.getElementById('btnOnboardSav');
+    if (btnSav) btnSav.addEventListener('click', () => document.getElementById('savFileInput')?.click());
+    const btnGuide = document.getElementById('btnOnboardSavGuide');
+    if (btnGuide) btnGuide.addEventListener('click', () => openHelpModal());
+    const btnSamp = document.getElementById('btnOnboardSample');
+    if (btnSamp) {
+      btnSamp.addEventListener('click', () => {
+        S.loadSampleTeam();
+        S.data.currentStage = 5;
+        S.data.selectedBossId = 'gym5-clay';
+        S.data.dismissedOnboarding = true;
+        S.save();
+        toast('Đã nạp team mẫu giữa game (Gym 5 Clay) để bạn trải nghiệm ngay!');
+        render();
+      });
+    }
+  }
+
   // ==========================================================================
   // MAIN RENDER ROUTER
   // ==========================================================================
@@ -361,7 +459,8 @@
     else if (S.data.activeTab === 'routes') tabHtml = renderRoutesTab();
     else tabHtml = renderGuidesTab();
 
-    root.innerHTML = `<div id="telemetrySlot">${renderTelemetryHtml()}</div><div id="tabBodySlot">${tabHtml}</div>`;
+    root.innerHTML = `<div id="telemetrySlot">${renderTelemetryHtml()}</div>${renderOnboardingBannerHtml()}<div id="tabBodySlot">${tabHtml}</div>`;
+    bindOnboardingEvents();
 
     if (S.data.activeTab === 'battle') bindBattleEvents();
     else if (S.data.activeTab === 'team') bindTeamEvents();
@@ -373,7 +472,7 @@
   // TAB 1: BATTLE HELPER, BOSS BATTLE PLAN MATRIX & SPEED CHECK
   // ==========================================================================
   function getEffectiveSelectedBoss() {
-    const raw = window.W2_BOSSES.find(b => b.id === S.data.selectedBossId) || window.W2_BOSSES[4];
+    const raw = window.W2_BOSSES.find(b => b.id === S.data.selectedBossId) || window.W2_BOSSES[0];
     return window.W2BossDB.getEffectiveBoss(raw, S.data.bossMode, S.data.playerStarter || 'oshawott');
   }
 
@@ -1609,6 +1708,10 @@
         el.setAttribute('aria-pressed', String(isSel));
       });
       refreshEnemyDetailOnly();
+      if (window.innerWidth <= 880 || S.data.compactMode) {
+        const detail = document.getElementById('enemyDetailSlot');
+        if (detail) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     };
 
     document.querySelectorAll('[data-boss-slot]').forEach(btn => {
@@ -1881,7 +1984,22 @@
                 <div class="small muted" style="margin-top:2px">
                   ${[bm.nature, bm.heldItemName ? `Item: ${bm.heldItemName}` : ''].filter(Boolean).map(esc).join(' · ')}
                 </div>
-                ${!bm.isEgg ? `<button class="btn btn-sm" style="margin-top:6px" data-pcbox-add="${origIdx}">${I.svg(dex ? 'plus' : 'globe', 12)} ${dex ? 'Đưa vào Team' : 'Tra & Đưa vào Team'}</button>` : ''}
+                ${!bm.isEgg ? (S.data.team.length >= 6 ? `
+                  <div style="margin-top:6px">
+                    <button type="button" class="btn btn-sm" data-pcbox-swap-toggle="${origIdx}">${I.svg('swap', 12)} Đổi chỗ với Team (6/6)</button>
+                    <div class="pcbox-swap-picker" data-pcbox-swap-panel="${origIdx}" hidden>
+                      <div class="small muted" style="font-weight:600">Chọn Pokémon trong Team để đổi vào Box ${bm.box}:</div>
+                      <div class="pcbox-swap-grid">
+                        ${S.data.team.map((tm, ti) => `
+                          <button type="button" class="pcbox-swap-opt" data-pcbox-swap-exec="${origIdx}" data-swap-team-uid="${tm.uid}" title="Đổi ${esc(name)} vào Slot #${ti + 1}, cất ${esc(tm.name)} về Box ${bm.box}">
+                            <img src="${DB.getSpriteUrl(tm.spriteId || tm.id, tm.name)}" alt="" width="20" height="20" loading="lazy" />
+                            <span>#${ti + 1} ${esc(tm.name)} (Lv.${tm.level})</span>
+                          </button>
+                        `).join('')}
+                      </div>
+                    </div>
+                  </div>
+                ` : `<button type="button" class="btn btn-sm" style="margin-top:6px" data-pcbox-add="${origIdx}">${I.svg(dex ? 'plus' : 'globe', 12)} ${dex ? 'Đưa vào Team' : 'Tra & Đưa vào Team'}</button>`) : ''}
               </div>
             </div>
           `;
@@ -2160,7 +2278,7 @@
           </div>
         ` : `
           <div class="team-grid" id="teamGridSlot">
-            ${S.data.team.map(m => {
+            ${S.data.team.map((m, slotIndex) => {
               const dex = DB.findLocal(m.name) || {};
               const abs = dex.abilities && dex.abilities.length ? [...new Set([...dex.abilities, m.ability].filter(Boolean))] : [m.ability || '—'];
               const overCap = !m.isEgg && Number(m.level) > cap;
@@ -2188,14 +2306,24 @@
               const pickedMoves = m.moveTypes || [];
               const isExpanded = expandedTeamUids.has(m.uid);
 
+              const isVisuallyFainted = !!(S.data.nuzlockeMode && m.fainted);
               return `
-                <div class="team-card ${m.fainted ? 'fainted' : ''} ${m.isEgg ? 'is-egg' : ''}" data-uid="${m.uid}">
+                <div class="team-card ${isVisuallyFainted ? 'fainted' : ''} ${m.isEgg ? 'is-egg' : ''}" data-uid="${m.uid}">
                   <div class="team-card-head">
                     ${spriteHtml(m.spriteId || m.id, m.name, '', m.isEgg)}
                     <div style="flex:1;min-width:0">
-                      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-                        <strong style="font-family:var(--font-heading);font-size:15.5px">${esc(m.isEgg ? `Trứng (${m.name})` : m.name)}</strong>
-                        <div style="display:flex;gap:5px">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
+                        <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap">
+                          <span class="slot-num-badge ${slotIndex === 0 ? 'lead' : ''}" title="${slotIndex === 0 ? 'Vị trí #1 (Lead ra sân đầu)' : `Vị trí #${slotIndex + 1} trong đội hình`}">${slotIndex === 0 ? '#1 Lead' : `#${slotIndex + 1}`}</span>
+                          <strong style="font-family:var(--font-heading);font-size:15.5px">${esc(m.isEgg ? `Trứng (${m.name})` : m.name)}</strong>
+                        </div>
+                        <div style="display:flex;gap:4px;align-items:center">
+                          ${S.data.team.length > 1 ? `
+                            <span class="slot-order-bar">
+                              <button type="button" class="slot-move-btn" data-move-up-uid="${m.uid}" ${slotIndex === 0 ? 'disabled' : ''} aria-label="Đẩy ${esc(m.name)} lên trước" title="Đổi lên vị trí trước">${I.svg('chevronUp', 13)}</button>
+                              <button type="button" class="slot-move-btn" data-move-down-uid="${m.uid}" ${slotIndex === S.data.team.length - 1 ? 'disabled' : ''} aria-label="Đẩy ${esc(m.name)} xuống sau" title="Đổi xuống vị trí sau">${I.svg('chevronDown', 13)}</button>
+                            </span>
+                          ` : ''}
                           ${S.data.nuzlockeMode && !m.isEgg ? `
                             <button class="btn btn-sm ${m.fainted ? 'btn-danger' : ''}" data-faint-uid="${m.uid}" aria-pressed="${!!m.fainted}" title="Đánh dấu hy sinh (Nuzlocke)">
                               ${I.svg('skull', 12)} ${m.fainted ? 'RIP' : 'Ngất'}
@@ -2357,9 +2485,12 @@
 
                       ${renderEvolutionChartHtml(m.id, true, dex.evo || '', m.uid)}
 
-                      <div style="margin-top:8px">
-                        <button type="button" class="btn btn-sm" style="width:100%" data-open-moveset="${esc(m.name)}">
-                          ${I.svg('book', 13)} Xem toàn bộ chiêu Lên cấp, TM &amp; Đề xuất chiêu mạnh của ${esc(m.name)}
+                      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+                        <button type="button" class="btn btn-sm" style="flex:1;min-width:180px" data-open-moveset="${esc(m.name)}">
+                          ${I.svg('book', 13)} Xem chiêu Lên cấp, TM &amp; Đề xuất
+                        </button>
+                        <button type="button" class="btn btn-sm" data-bench-uid="${m.uid}" title="Cất ${esc(m.name)} sang PC Box dự bị (giữ nguyên Lv, chiêu & chỉ số)">
+                          ${I.svg('box', 13)} Cất vào PC Box
                         </button>
                       </div>
 
@@ -2422,44 +2553,106 @@
   }
 
   function bindPcBoxGridEvents() {
+    const ensurePcDex = async (bm) => {
+      let dex = resolvePcMonDex(bm);
+      if (!dex) {
+        toast(`Đang tra dữ liệu #${bm.id} từ PokéAPI...`);
+        dex = await DB.fetchFromPokeAPI(String(bm.id));
+        if (dex && !dex.error) {
+          bm.dex = { id: dex.id, name: dex.name, types: dex.types, stats: dex.stats, abilities: dex.abilities };
+          if (!bm.realStats && dex.stats) {
+            bm.realStats = SC.calcStats(dex.stats, bm.level, bm.ivs, bm.evs, bm.nature, bm.id);
+          }
+          S.save();
+        }
+      }
+      return (dex && !dex.error) ? dex : null;
+    };
+
+    const doPcBoxAdd = (idx, bm, dex) => {
+      const nonStab = (bm.moveTypes || []).filter(t => !dex.types.includes(t));
+      const res = S.addToTeam(dex, {
+        spriteId: bm.spriteId || dex.spriteId || null,
+        level: bm.level,
+        ability: bm.abilityName || (dex.abilities && dex.abilities[0]) || '',
+        heldItemName: bm.heldItemName || '',
+        moveTypes: nonStab,
+        moveNames: bm.moveNames || [],
+        moves: bm.moves || [],
+        nature: bm.nature || '',
+        friendship: bm.friendship,
+        ivs: bm.ivs,
+        evs: bm.evs,
+        hiddenPower: bm.hiddenPower || null,
+        realStats: bm.realStats
+      });
+      if (res.ok) {
+        S.data.pcBox.splice(idx, 1);
+        S.save();
+        toast(`Đã rút ${dex.name} (Box ${bm.box}) vào Team!`);
+        render();
+      } else {
+        toast(res.msg);
+      }
+    };
+
     document.querySelectorAll('#pcBoxGridSlot [data-pcbox-add]').forEach(btn => {
-      btn.addEventListener('click', async () => {
+      btn.addEventListener('click', () => {
         const idx = Number(btn.dataset.pcboxAdd);
         const bm = S.data.pcBox[idx];
         if (!bm) return;
-        let dex = resolvePcMonDex(bm);
-        if (!dex) {
-          toast(`Đang tra dữ liệu #${bm.id} từ PokéAPI...`);
-          dex = await DB.fetchFromPokeAPI(String(bm.id));
-          if (dex && !dex.error) {
-            bm.dex = { id: dex.id, name: dex.name, types: dex.types, stats: dex.stats, abilities: dex.abilities };
-            if (!bm.realStats && dex.stats) {
-              bm.realStats = SC.calcStats(dex.stats, bm.level, bm.ivs, bm.evs, bm.nature, bm.id);
-            }
-            S.save();
-          }
-        }
-        if (!dex || dex.error) {
-          toast(`Không tra được dữ liệu cho #${bm.id} (cần có mạng để tải từ PokéAPI).`);
+        const localDex = resolvePcMonDex(bm);
+        if (localDex) {
+          doPcBoxAdd(idx, bm, localDex);
           return;
         }
-        const nonStab = (bm.moveTypes || []).filter(t => !dex.types.includes(t));
-        const res = S.addToTeam(dex, {
-          level: bm.level,
-          ability: bm.abilityName || (dex.abilities && dex.abilities[0]) || '',
-          heldItemName: bm.heldItemName || '',
-          moveTypes: nonStab,
-          moveNames: bm.moveNames || [],
-          moves: bm.moves || [],
-          nature: bm.nature || '',
-          friendship: bm.friendship,
-          ivs: bm.ivs,
-          evs: bm.evs,
-          hiddenPower: bm.hiddenPower || null,
-          realStats: bm.realStats
+        ensurePcDex(bm).then(dex => {
+          if (!dex) {
+            toast(`Không tra được dữ liệu cho #${bm.id} (cần có mạng để tải từ PokéAPI).`);
+            return;
+          }
+          doPcBoxAdd(idx, bm, dex);
         });
-        toast(res.ok ? `Đã đưa ${dex.name} (Box ${bm.box}) vào Team!` : res.msg);
-        if (res.ok) render();
+      });
+    });
+
+    document.querySelectorAll('#pcBoxGridSlot [data-pcbox-swap-toggle]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = btn.dataset.pcboxSwapToggle;
+        const panel = document.querySelector(`#pcBoxGridSlot [data-pcbox-swap-panel="${idx}"]`);
+        if (!panel) return;
+        const willOpen = panel.hidden;
+        document.querySelectorAll('#pcBoxGridSlot [data-pcbox-swap-panel]').forEach(p => { p.hidden = true; });
+        panel.hidden = !willOpen;
+      });
+    });
+
+    const doPcBoxSwap = (pcIdx, teamUid, bm, dex) => {
+      const swapped = S.swapTeamWithPcBox(teamUid, pcIdx, dex);
+      if (swapped) {
+        toast(`Đã đổi chỗ: ${swapped.inMon.name} vào Team ↔ ${swapped.outMon.name} về Box ${bm.box || 1}!`);
+        render();
+      }
+    };
+
+    document.querySelectorAll('#pcBoxGridSlot [data-pcbox-swap-exec]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pcIdx = Number(btn.dataset.pcboxSwapExec);
+        const teamUid = btn.dataset.swapTeamUid;
+        const bm = S.data.pcBox[pcIdx];
+        if (!bm || !teamUid) return;
+        const localDex = resolvePcMonDex(bm);
+        if (localDex) {
+          doPcBoxSwap(pcIdx, teamUid, bm, localDex);
+          return;
+        }
+        ensurePcDex(bm).then(dex => {
+          if (!dex) {
+            toast(`Không tra được dữ liệu cho #${bm.id}.`);
+            return;
+          }
+          doPcBoxSwap(pcIdx, teamUid, bm, dex);
+        });
       });
     });
   }
@@ -2477,7 +2670,9 @@
     if (btnNuz) btnNuz.addEventListener('click', () => {
       S.data.nuzlockeMode = !S.data.nuzlockeMode;
       S.save();
-      toast(S.data.nuzlockeMode ? 'Đã BẬT chế độ Nuzlocke (1 lần bắt/khu vực + đánh dấu Ngất)!' : 'Đã tắt chế độ Nuzlocke.');
+      toast(S.data.nuzlockeMode
+        ? 'Đã BẬT chế độ Nuzlocke (1 lần bắt/khu vực + đánh dấu Ngất)!'
+        : 'Đã tắt Nuzlocke — toàn bộ Pokémon trong Team được tính lại bình thường.');
       render();
     });
 
@@ -2551,6 +2746,30 @@
         expandedTeamUids.delete(btn.dataset.removeUid);
         S.removeTeamMember(btn.dataset.removeUid);
         render();
+      });
+    });
+
+    document.querySelectorAll('[data-move-up-uid]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (S.moveTeamMember(btn.dataset.moveUpUid, -1)) render();
+      });
+    });
+
+    document.querySelectorAll('[data-move-down-uid]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (S.moveTeamMember(btn.dataset.moveDownUid, 1)) render();
+      });
+    });
+
+    document.querySelectorAll('[data-bench-uid]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const uid = btn.dataset.benchUid;
+        expandedTeamUids.delete(uid);
+        const moved = S.moveTeamMemberToPcBox(uid);
+        if (moved) {
+          toast(`Đã cất ${moved.name} vào PC Box 1 (giữ nguyên Lv, chiêu & chỉ số)!`);
+          render();
+        }
       });
     });
 
@@ -3040,6 +3259,10 @@
           </select>
           <input id="routeSearchInput" class="input input-compact" style="flex:1;min-width:180px" aria-label="Lọc theo tên Pokémon hoặc khu vực" placeholder="Tìm theo tên hoặc khu vực..." value="${esc(S.data.routeSearch)}" />
         </div>
+      </div>
+
+      <div class="routes-info-note">
+        <strong>Lưu ý:</strong> Mục này tuyển chọn <strong>${window.W2_ENCOUNTERS.length} Pokémon tiêu biểu dễ chơi &amp; độc quyền Pokémon White 2</strong> theo từng giai đoạn Gym (không phải toàn bộ cỏ hoang). Để tra đủ toàn bộ <strong>649 loài Gen 1–5</strong>, hãy dùng ô tìm kiếm ở tab <strong>Soi Trận → Pokémon lẻ</strong>!
       </div>
 
       <div id="routesGridSlot">${renderRoutesGridHtml()}</div>
@@ -3728,8 +3951,10 @@
         trainerName: parsed.trainerName,
         playtime: parsed.playtime,
         money: parsed.money,
-        badgeCount: parsed.badgeCount
+        badgeCount: parsed.badgeCount,
+        versionName: parsed.versionName || 'Pokémon White 2'
       };
+      S.data.dismissedOnboarding = true;
       S.data.currentStage = parsed.suggestedStage;
       const nextBoss = window.W2_BOSSES.find(b => b.stage === parsed.suggestedStage && b.group === 'gym')
         || window.W2_BOSSES.find(b => b.stage === parsed.suggestedStage);
@@ -3741,17 +3966,95 @@
         }
       }
       S.save();
-      toast(`Đã nạp "${parsed.trainerName}" (${parsed.badgeCount} huy hiệu • ${S.data.team.length} Party • ${S.data.pcBox.length} PC Box)!`);
+      const b2Note = parsed.versionId === 23 ? ' · Lưu ý: lộ trình/khu vực trong app theo White 2' : '';
+      toast(`Đã nạp "${parsed.trainerName}" [${parsed.versionName}] (${parsed.badgeCount} huy hiệu • ${S.data.team.length} Party • ${S.data.pcBox.length} PC Box${b2Note})!`);
       render();
     } catch (err) {
       toast('Lỗi đọc .sav: ' + err.message);
     }
   }
 
+  let helpModalEl = null;
+  function closeHelpModal() {
+    if (helpModalEl) helpModalEl.hidden = true;
+  }
+  function openHelpModal() {
+    if (!helpModalEl) {
+      helpModalEl = document.createElement('div');
+      helpModalEl.id = 'helpModalBackdrop';
+      helpModalEl.className = 'move-modal-backdrop';
+      helpModalEl.setAttribute('role', 'dialog');
+      helpModalEl.setAttribute('aria-modal', 'true');
+      helpModalEl.setAttribute('aria-labelledby', 'helpModalTitle');
+      helpModalEl.hidden = true;
+      helpModalEl.addEventListener('click', ev => {
+        if (ev.target === helpModalEl) closeHelpModal();
+      });
+      document.body.appendChild(helpModalEl);
+    }
+
+    helpModalEl.innerHTML = `
+      <div class="move-modal-card" style="max-width:520px">
+        <div class="move-modal-head">
+          <div>
+            <h3 id="helpModalTitle" style="margin:0;font-family:var(--font-heading);font-size:18px">${I.svg('helpCircle', 17)} Hướng dẫn nhanh &amp; Phím tắt</h3>
+            <div class="small muted" style="margin-top:3px">Unova Tactical Dex — thiết kế chuẩn cho <strong>Pokémon White 2 (Gen 5)</strong></div>
+          </div>
+          <button type="button" class="icon-btn" id="btnCloseHelpModal" aria-label="Đóng hướng dẫn">${I.svg('x', 16)}</button>
+        </div>
+
+        <div class="help-section">
+          <div class="small" style="font-weight:700;color:var(--ink-primary)">${I.svg('gamepad', 14)} Cách lấy file save (.sav / .dsv) để nạp tự động</div>
+          <div class="small" style="color:var(--ink-secondary);line-height:1.5">
+            <div><strong>• Máy DSi / 3DS (TWiLightMenu++ / R4):</strong> Cắm thẻ SD → thư mục chứa ROM → vào thư mục <code>saves/</code> → chọn file <code>*.sav</code> (512 KB).</div>
+            <div><strong>• DeSmuME (PC):</strong> Thư mục <code>Battery/</code> → chọn file <code>*.dsv</code> (hỗ trợ trực tiếp) hoặc vào <em>File → Export Backup Memory (.sav)</em>.</div>
+            <div><strong>• melonDS (PC / Android):</strong> File <code>*.sav</code> nằm ngay cạnh file <code>.nds</code>.</div>
+            <div><strong>• DraStic (Android):</strong> Vào <code>Android/data/.../DraStic/backup/</code> → chọn <code>*.dsv</code>.</div>
+            <div><strong>• Delta (iOS):</strong> Giữ vào game White 2 → <em>Manage Save File → Export Save File</em>.</div>
+            <div class="muted" style="margin-top:3px"><em>An toàn 100%: App chỉ đọc file trên trình duyệt máy bạn, không gửi đi đâu và không bao giờ ghi đè file save.</em></div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="small" style="font-weight:700;color:var(--ink-primary)">${I.svg('sparkles', 14)} Mẹo hay ít người để ý</div>
+          <div class="small" style="color:var(--ink-secondary);line-height:1.5">
+            <div>• <strong>Bấm trực tiếp vào bất kỳ chip/tên chiêu nào</strong> (ở Team, Boss hay bảng Learnset) để bật popup xem Sức mạnh (BP), Chính xác, PP &amp; tác dụng chuẩn Gen 5.</div>
+            <div>• <strong>Tiến hóa 1 chạm:</strong> Bấm <code>Tiến hóa →</code> ngay trên thẻ Pokémon trong Team để nâng cấp tại chỗ (giữ nguyên Lv, 4 chiêu, Nature, vật phẩm &amp; IV/EV).</div>
+            <div>• <strong>Đổi thứ tự Slot #1–#6 &amp; PC Box:</strong> Dùng nút <code>↑ / ↓</code> để đặt Lead ở #1 hoặc đặt mồi nhử Zoroark ở #6; khi đủ 6 con dùng <strong>Đổi chỗ (Swap)</strong> trong PC Box không lo mất Pokémon.</div>
+            <div>• <strong>Chơi trên điện thoại / PC offline:</strong> Mở menu trình duyệt chọn <em>Thêm vào màn hình chính / Cài đặt ứng dụng</em> để dùng như app thật.</div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="small" style="font-weight:700;color:var(--ink-primary)">Phím tắt bàn phím (PC)</div>
+          <div class="small" style="display:flex;flex-wrap:wrap;gap:8px;color:var(--ink-secondary)">
+            <span><span class="help-kbd">1</span>–<span class="help-kbd">4</span> Đổi 4 Tab</span>
+            <span><span class="help-kbd">/</span> Nhảy tới ô tìm kiếm</span>
+            <span><span class="help-kbd">↑</span> <span class="help-kbd">↓</span> <span class="help-kbd">Enter</span> Chọn gợi ý</span>
+            <span><span class="help-kbd">?</span> Mở bảng này</span>
+            <span><span class="help-kbd">Esc</span> Đóng popup</span>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button type="button" class="btn btn-primary btn-sm" id="btnOkHelpModal">Đã hiểu</button>
+        </div>
+      </div>
+    `;
+
+    helpModalEl.hidden = false;
+    const btnX = document.getElementById('btnCloseHelpModal');
+    const btnOk = document.getElementById('btnOkHelpModal');
+    if (btnX) btnX.addEventListener('click', closeHelpModal);
+    if (btnOk) btnOk.addEventListener('click', closeHelpModal);
+  }
+
   // ==========================================================================
   // GLOBAL HEADER, KEYBOARD SHORTCUTS, DRAG-DROP & INIT
   // ==========================================================================
   function bindGlobalEvents() {
+    const btnHelp = document.getElementById('btnHelpModal');
+    if (btnHelp) btnHelp.addEventListener('click', () => openHelpModal());
     const moreBtn = document.getElementById('btnMoreMenu');
     const moreMenu = document.getElementById('moreMenuDropdown');
     const closeMoreMenu = () => {
@@ -4032,6 +4335,10 @@
       const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
 
       if (e.key === 'Escape') {
+        if (helpModalEl && !helpModalEl.hidden) {
+          closeHelpModal();
+          return;
+        }
         if (moveModalEl && !moveModalEl.hidden) {
           closeMoveModal();
           return;
@@ -4041,6 +4348,12 @@
         return;
       }
       if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === '?') {
+        e.preventDefault();
+        openHelpModal();
+        return;
+      }
 
       const tabKeys = { '1': 'battle', '2': 'team', '3': 'routes', '4': 'guides' };
       if (tabKeys[e.key]) {
@@ -4079,4 +4392,11 @@
     new ResizeObserver(syncHeaderHeight).observe(appHeaderEl);
   }
   window.addEventListener('resize', syncHeaderHeight);
+
+  // Register Offline PWA Service Worker on http(s) origins (safe skip on file://)
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
 })();

@@ -1,0 +1,26 @@
+{
+  "name": "Unova Tactical Dex — Pokémon White 2 Companion",
+  "short_name": "White 2 Dex",
+  "description": "Công cụ hỗ trợ chơi Pokémon White 2 (Gen 5): đọc file .sav, soi khắc hệ chuẩn 17 hệ, 649 Pokémon, 559 chiêu thức, 164 Ability và 25 Boss.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060a14",
+  "theme_color": "#060a14",
+  "lang": "vi",
+  "categories": ["games", "utilities"],
+  "icons": [
+    {
+      "src": "assets/unova-dex.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/unova-dex.ico",
+      "sizes": "64x64 32x32 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}

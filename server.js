@@ -12,6 +12,8 @@ const HOST = '0.0.0.0';
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
 app.use('/css', express.static(path.join(__dirname, 'css')));
 app.use('/js', express.static(path.join(__dirname, 'js')));
+app.get('/manifest.json', (_req, res) => res.sendFile(path.join(__dirname, 'manifest.json')));
+app.get('/sw.js', (_req, res) => res.sendFile(path.join(__dirname, 'sw.js')));
 
 app.get('/', (_req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));

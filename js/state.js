@@ -8,10 +8,10 @@ window.W2State = {
   STORAGE_KEY: 'pkmn_w2_companion_v1',
 
   data: {
-    currentStage: 5,
+    currentStage: 1,
     activeTab: 'battle',
     activeGuideSubtab: 'typechart',
-    selectedBossId: 'gym5-clay',
+    selectedBossId: 'gym1-cheren',
     selectedBossSlot: 0,
     bossMode: 'normal',       // 'normal' | 'challenge'
     bossGroupFilter: 'gym',   // 'gym' | 'story' | 'league' | 'postgame' | 'all'
@@ -23,6 +23,7 @@ window.W2State = {
     theme: 'dark',
     compactMode: false,
     nuzlockeMode: false,
+    dismissedOnboarding: false,
     trainerMeta: null,
     team: [],
     pcBox: [],
@@ -98,6 +99,107 @@ window.W2State = {
   removeTeamMember(uid) {
     this.data.team = this.data.team.filter(m => m.uid !== uid);
     this.save();
+  },
+
+  moveTeamMember(uid, delta) {
+    const idx = this.data.team.findIndex(m => m.uid === uid);
+    if (idx === -1) return false;
+    const nextIdx = idx + delta;
+    if (nextIdx < 0 || nextIdx >= this.data.team.length) return false;
+    const arr = [...this.data.team];
+    const tmp = arr[idx];
+    arr[idx] = arr[nextIdx];
+    arr[nextIdx] = tmp;
+    this.data.team = arr;
+    this.save();
+    return true;
+  },
+
+  teamMemberToPcEntry(m, box = 1, slot = 1) {
+    return {
+      box,
+      slot,
+      id: m.id,
+      spriteId: m.spriteId || null,
+      nickname: m.name,
+      isEgg: !!m.isEgg,
+      level: Number(m.level) || 20,
+      abilityName: m.ability || '',
+      heldItemName: m.heldItemName || '',
+      nature: m.nature || '',
+      friendship: typeof m.friendship === 'number' ? m.friendship : null,
+      ivs: Array.isArray(m.ivs) ? [...m.ivs] : null,
+      evs: Array.isArray(m.evs) ? [...m.evs] : null,
+      hiddenPower: m.hiddenPower || null,
+      realStats: Array.isArray(m.realStats) ? [...m.realStats] : null,
+      moves: Array.isArray(m.moves) ? [...m.moves] : [],
+      moveNames: Array.isArray(m.moveNames) ? [...m.moveNames] : [],
+      moveTypes: Array.isArray(m.moveTypes) ? [...m.moveTypes] : [],
+      dex: {
+        id: m.id,
+        spriteId: m.spriteId || null,
+        name: m.name,
+        types: [...(m.types || ['normal'])],
+        stats: Array.isArray(m.baseStats) ? [...m.baseStats] : null,
+        abilities: m.ability ? [m.ability] : []
+      }
+    };
+  },
+
+  pcEntryToTeamEntry(bm, dex) {
+    const baseDex = dex || bm.dex || { id: bm.id, name: bm.nickname || `#${bm.id}`, types: ['normal'], abilities: [bm.abilityName || ''] };
+    const types = [...(baseDex.types || ['normal'])];
+    const moves = Array.isArray(bm.moves) ? [...bm.moves] : [];
+    const moveNames = Array.isArray(bm.moveNames) && bm.moveNames.length ? [...bm.moveNames] : moves.map(mv => mv.name);
+    const nonStab = moves.length
+      ? [...new Set(moves.filter(mv => mv && mv.category !== 'stat' && !types.includes(mv.type)).map(mv => mv.type))]
+      : (Array.isArray(bm.moveTypes) ? [...bm.moveTypes] : []);
+    return {
+      uid: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      id: baseDex.id || bm.id,
+      spriteId: bm.spriteId || baseDex.spriteId || null,
+      name: baseDex.name,
+      types,
+      level: bm.level || this.getCurrentStageCap(),
+      ability: bm.abilityName || (baseDex.abilities && baseDex.abilities[0]) || '',
+      heldItemName: bm.heldItemName || '',
+      isEgg: !!bm.isEgg,
+      fainted: false,
+      moveTypes: nonStab,
+      moveNames,
+      moves,
+      nature: bm.nature || '',
+      friendship: typeof bm.friendship === 'number' ? bm.friendship : null,
+      ivs: Array.isArray(bm.ivs) ? [...bm.ivs] : null,
+      evs: Array.isArray(bm.evs) ? [...bm.evs] : null,
+      hiddenPower: bm.hiddenPower || (Array.isArray(bm.ivs) && window.W2StatCalc ? window.W2StatCalc.calcHiddenPower(bm.ivs) : null),
+      baseStats: Array.isArray(baseDex.stats) ? [...baseDex.stats] : null,
+      realStats: Array.isArray(bm.realStats) ? [...bm.realStats] : null,
+      note: ''
+    };
+  },
+
+  moveTeamMemberToPcBox(uid) {
+    const idx = this.data.team.findIndex(m => m.uid === uid);
+    if (idx === -1) return null;
+    const removed = this.data.team[idx];
+    this.data.team.splice(idx, 1);
+    const maxSlot = this.data.pcBox.filter(b => b.box === 1).reduce((mx, b) => Math.max(mx, b.slot || 0), 0);
+    this.data.pcBox.unshift(this.teamMemberToPcEntry(removed, 1, maxSlot + 1));
+    this.save();
+    return removed;
+  },
+
+  swapTeamWithPcBox(teamUid, pcIndex, dex) {
+    const tIdx = this.data.team.findIndex(m => m.uid === teamUid);
+    const bm = this.data.pcBox[pcIndex];
+    if (tIdx === -1 || !bm) return null;
+    const outMon = this.data.team[tIdx];
+    const inEntry = this.pcEntryToTeamEntry(bm, dex);
+    this.data.team[tIdx] = inEntry;
+    this.data.pcBox[pcIndex] = this.teamMemberToPcEntry(outMon, bm.box || 1, bm.slot || 1);
+    this.save();
+    return { inMon: inEntry, outMon };
   },
 
   toggleFainted(uid) {

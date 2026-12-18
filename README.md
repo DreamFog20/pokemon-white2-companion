@@ -1,10 +1,10 @@
-# Unova Tactical Dex — Pokémon White 2 Companion (v2.2)
+# Unova Tactical Dex — Pokémon White 2 Companion (v3.0)
 
 Công cụ web / desktop app gọn nhẹ, tiếng Việt, thiết kế riêng cho **Pokémon White 2 (Gen 5)** theo phong cách **Dark Mode OLED Tactical HUD + Swiss Light Mode** — chạy offline trực tiếp không cần Node.js hay server.
 
 * **Live Web App (GitHub Pages):** https://dreamfog20.github.io/pokemon-white2-companion/
 
-## Tính năng nổi bật (v2.2)
+## Tính năng nổi bật (v3.0)
 * **⚔️ Soi Trận, Kế Hoạch Cả Trận & Challenge Mode:**
   * Đầy đủ **25 trận Boss**: **8 Gym Leader**, **Rival Hugh** (Undella & Victory Road — tự đổi đội hình theo Starter Snivy / Tepig / Oshawott), **Zinzolin**, **Shadow Triad**, **Colress**, **White Kyurem**, **Ghetsis**, **4 Tứ Đại Thiên Vương**, **Champion Iris**, và trọn bộ **Post-game (Alder, Colress Rematch, N, Cynthia, Benga White Treehollow)** — kèm công tắc **Normal Mode / Challenge Mode**.
   * **Ma trận Kế Hoạch Cả Trận (Team bạn × Team Boss):** Xem toàn bộ matchup 1 màn hình, tự động phân công tối ưu *"ai đánh con nào"* và tự quét **PC Box** để gợi ý rút quân dự bị!
@@ -25,7 +25,7 @@ Công cụ web / desktop app gọn nhẹ, tiếng Việt, thiết kế riêng ch
   * **Từ điển đầy đủ 164 Ability Gen 1–5** chuẩn cơ chế White 2 (hiển thị tác dụng trực tiếp trên thẻ Boss, Team, PC Box và mục Tra cứu có tìm kiếm tiếng Anh/Việt).
   * **Pokédex offline 649 loài Gen 1–5 + 24 hình dạng đặc biệt + Biểu đồ Tiến hóa & Bảng Chiêu Thức (White 2):** Tìm nhanh chịu lỗi gõ nhầm (`foon`/`foogus` → `Foongus`), xem sơ đồ chuỗi tiến hóa kèm điều kiện chuẩn White 2, xem toàn bộ **chiêu Lên cấp · 101 TM/HM · Move Tutor** có tự động **đề xuất bộ 4 chiêu mạnh nhất** theo Vật lý/Đặc biệt & STAB, và đổi hình dạng trực tiếp (Rotom 6 dạng, Kyurem 3 dạng, Darmanitan-Zen, Meloetta-Pirouette, Shaymin-Sky, Wormadam 3 dạng, Castform 4 dạng...) tự động tính lại hệ & điểm yếu!
   * **TM / HM Cốt Lõi (29 TM/HM)**, **Đá Tiến Hóa & Vật Phẩm**, và **4 Move Tutor đổi Shard**.
-* **⚡ UX Tối Ưu:** Cập nhật DOM cục bộ (không chớp ảnh sprite, giữ nguyên vị trí cuộn), thanh Tab tự bám theo chiều cao thực của Header ở mọi kích cỡ màn hình, xác nhận 2 bước ngay trên nút, điều hướng bàn phím `↑ / ↓ / Enter / Esc` cho Autocomplete, phím tắt `1–4`, `/` tìm nhanh, và chế độ **Cột hẹp** đặt cạnh giả lập.
+* **⚡ UX Tối Ưu & Chuẩn PWA Cài Đặt Offline:** Bảng chào mừng chọn Starter nhanh cho người dùng mới, nút hướng dẫn & phím tắt (`?`), đọc thông minh cả 2 slot save (tự cảnh báo nếu nạp nhầm Black 1/White 1), đổi thứ tự Slot `#1–#6` & **Đổi chỗ (Swap)** trực tiếp giữa Team và PC Box không mất Pokémon, tự động cuộn bảng chi tiết trên Mobile/Cột hẹp, và hỗ trợ **PWA (`manifest.json` + `sw.js`)** cài như app thật và cache sprite chạy offline!
 
 ## Cách chạy
 1. Mở trực tiếp tại https://dreamfog20.github.io/pokemon-white2-companion/ hoặc mở file `index.html` trên máy.
