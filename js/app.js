@@ -26,6 +26,8 @@
   let wildSearchQuery = '';
   let wildAbilityOverride = null;
   let bossFormPreview = null;
+  let movesetActiveTab = 'level'; // 'level' | 'tm' | 'tutor'
+  let movesetStrongOnly = false;
   let teamAddQuery = '';
   let pcBoxSearch = '';
   let pcBoxFilter = 'all';
@@ -517,6 +519,147 @@
         if (detail) detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
+  }
+
+  function renderMovesetTableHtml(view, tab, strongOnly) {
+    const catLabel = c => c === 'phys' ? 'Vật lý' : (c === 'spec' ? 'Đặc biệt' : 'Hỗ trợ');
+    const tierBadge = t => t === 'top'
+      ? `<span class="mv-tier-badge top" title="Nằm trong Bộ 4 chiêu đề xuất mạnh nhất">Đề xuất</span>`
+      : (t === 'good' ? `<span class="mv-tier-badge good" title="Chiêu mạnh, dùng tốt trong White 2">Mạnh</span>` : '');
+
+    if (tab === 'level') {
+      const rows = strongOnly ? view.levelUp.filter(r => r.tier) : view.levelUp;
+      if (!rows.length) return `<div class="empty-state" style="padding:14px">Không có chiêu lên cấp nào khớp bộ lọc.</div>`;
+      return `
+        <div class="moveset-table-scroll">
+          <table class="moveset-table">
+            <thead>
+              <tr><th>Cấp</th><th>Chiêu thức</th><th>Hệ</th><th>Loại</th><th>BP</th><th>Acc</th></tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr class="${r.tier === 'top' ? 'row-top-move' : ''}">
+                  <td class="mono muted">${r.lv <= 1 ? 'Lv.1' : `Lv.${r.lv}`}</td>
+                  <td><strong>${esc(r.name)}</strong>${r.isStab ? ' <span class="stab-tag">STAB</span>' : ''}${tierBadge(r.tier)}</td>
+                  <td>${typePill(r.type)}</td>
+                  <td><span class="mv-cat-pill ${r.category}">${catLabel(r.category)}</span></td>
+                  <td class="mono">${r.bp || '—'}</td>
+                  <td class="mono muted">${r.acc ? `${r.acc}%` : '—'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    if (tab === 'tm') {
+      const rows = strongOnly ? view.tm.filter(r => r.tier) : view.tm;
+      if (!rows.length) return `<div class="empty-state" style="padding:14px">${strongOnly ? 'Chưa có TM/HM nổi bật nào (bấm tắt lọc để xem toàn bộ).' : 'Pokémon này không học được TM/HM nào.'}</div>`;
+      return `
+        <div class="moveset-table-scroll">
+          <table class="moveset-table">
+            <thead>
+              <tr><th>Mã</th><th>Chiêu thức</th><th>Hệ</th><th>Loại</th><th>BP</th><th>Vị trí / Tiến độ</th></tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr class="${r.tier === 'top' ? 'row-top-move' : ''}">
+                  <td class="mono"><strong>${esc(r.code)}</strong></td>
+                  <td><strong>${esc(r.name)}</strong>${r.isStab ? ' <span class="stab-tag">STAB</span>' : ''}${tierBadge(r.tier)}</td>
+                  <td>${typePill(r.type)}</td>
+                  <td><span class="mv-cat-pill ${r.category}">${catLabel(r.category)}</span></td>
+                  <td class="mono">${r.bp || '—'}</td>
+                  <td class="mv-where-cell">${r.where ? `${esc(r.where)}${r.unlockedNow ? ' <strong style="color:var(--good-ink)">(Lấy được)</strong>' : (r.stage ? ` (St.${r.stage})` : '')}` : 'TM White 2'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    const rows = strongOnly ? view.tutor.filter(r => r.tier) : view.tutor;
+    if (!rows.length) return `<div class="empty-state" style="padding:14px">${strongOnly ? 'Không có chiêu Move Tutor nổi bật khớp bộ lọc.' : 'Không có chiêu Move Tutor đổi Shard nào.'}</div>`;
+    return `
+      <div class="moveset-table-scroll">
+        <table class="moveset-table">
+          <thead>
+            <tr><th>Chi phí</th><th>Chiêu thức</th><th>Hệ</th><th>Loại</th><th>BP</th><th>Thành phố</th></tr>
+          </thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr class="${r.tier === 'top' ? 'row-top-move' : ''}">
+                <td class="mono"><strong>${esc(r.costBadge)}</strong></td>
+                <td><strong>${esc(r.name)}</strong>${r.isStab ? ' <span class="stab-tag">STAB</span>' : ''}${tierBadge(r.tier)}</td>
+                <td>${typePill(r.type)}</td>
+                <td><span class="mv-cat-pill ${r.category}">${catLabel(r.category)}</span></td>
+                <td class="mono">${r.bp || '—'}</td>
+                <td class="mv-where-cell">${esc(r.where)}${r.unlockedNow ? ' <strong style="color:var(--good-ink)">(Mở rồi)</strong>' : ` (St.${r.stage})`}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderPokemonMovesetSection(enemy) {
+    if (!MA || !enemy) return '';
+    const view = MA.getLearnsetView(enemy, S.data.currentStage);
+    if (!view) return '';
+    const catLabel = c => c === 'phys' ? 'Vật lý' : (c === 'spec' ? 'Đặc biệt' : 'Hỗ trợ');
+
+    return `
+      <div class="moveset-section" id="pokemonMovesetSection">
+        <div class="panel-header" style="margin-bottom:8px">
+          <h3 class="panel-title" style="font-size:14.5px">${I.svg('sparkles', 15)} Đề Xuất Chiêu Mạnh &amp; Bảng Chiêu (White 2)</h3>
+          <span class="small muted">Khớp Vật lý/Đặc biệt &amp; STAB Gen 5</span>
+        </div>
+
+        ${view.recommended.length ? `
+          <div class="best-moves-grid" id="bestMovesetGrid">
+            ${view.recommended.map(r => `
+              <div class="best-move-card">
+                <div class="best-move-top">
+                  <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+                    <strong>${esc(r.name)}</strong>
+                    ${typePill(r.type)}
+                    ${r.isStab ? `<span class="stab-tag">STAB</span>` : ''}
+                  </div>
+                  <span class="lvl-badge">${esc(r.sourceBadge)}</span>
+                </div>
+                <div class="small muted">
+                  <span class="mv-cat-pill ${r.category}">${catLabel(r.category)}</span>
+                  ${r.bp ? ` · <span class="mono">${r.bp} BP</span>` : ''}
+                  · ${esc(r.sourceWhere)}${r.unlockedNow ? ` <strong style="color:var(--good-ink)">(Lấy được ngay)</strong>` : ''}
+                </div>
+                <div class="small" style="color:var(--ink-secondary)">${esc(r.reason)}</div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        <details class="collapsible-panel" id="movesetDetailsBox" style="margin-top:6px;border-top:none;padding-top:0" ${enemy.isWild ? 'open' : ''}>
+          <summary class="collapsible-summary">
+            <span>Bảng chiêu Lên cấp (${view.levelUp.length}) · TM/HM (${view.tm.length}) · Move Tutor (${view.tutor.length})</span>
+          </summary>
+          <div class="collapsible-body">
+            <div class="moveset-controls">
+              <div class="mode-switch" role="group" aria-label="Nguồn học chiêu">
+                <button type="button" class="mode-btn ${movesetActiveTab === 'level' ? 'active' : ''}" data-ms-tab="level" aria-pressed="${movesetActiveTab === 'level'}">Lên cấp (${view.levelUp.length})</button>
+                <button type="button" class="mode-btn ${movesetActiveTab === 'tm' ? 'active' : ''}" data-ms-tab="tm" aria-pressed="${movesetActiveTab === 'tm'}">TM / HM (${view.tm.length})</button>
+                <button type="button" class="mode-btn ${movesetActiveTab === 'tutor' ? 'active' : ''}" data-ms-tab="tutor" aria-pressed="${movesetActiveTab === 'tutor'}">Tutor (${view.tutor.length})</button>
+              </div>
+              <button type="button" class="btn btn-sm ${movesetStrongOnly ? 'btn-primary' : ''}" id="btnMsStrongOnly" aria-pressed="${movesetStrongOnly}">
+                ${I.svg('sparkles', 12)} Chỉ chiêu mạnh
+              </button>
+            </div>
+            <div id="movesetTableSlot">${renderMovesetTableHtml(view, movesetActiveTab, movesetStrongOnly)}</div>
+          </div>
+        </details>
+      </div>
+    `;
   }
 
   function renderMoveRecRowHtml(m, rec, curStage) {
@@ -1208,6 +1351,8 @@
 
         ${renderEvolutionChartHtml(enemy.id, false, enemy.evo || '')}
 
+        ${renderPokemonMovesetSection(enemy)}
+
         ${hasDetails ? `
           <details class="collapsible-panel">
             <summary class="collapsible-summary">
@@ -1239,6 +1384,35 @@
   function bindEnemyDetailEvents() {
     const slot = document.getElementById('enemyDetailSlot');
     if (slot) bindEvoInspectButtons(slot);
+
+    const refreshMovesetTableOnly = () => {
+      const tableSlot = document.getElementById('movesetTableSlot');
+      if (!tableSlot || !MA) return;
+      const view = MA.getLearnsetView(getActiveEnemy(), S.data.currentStage);
+      if (view) tableSlot.innerHTML = renderMovesetTableHtml(view, movesetActiveTab, movesetStrongOnly);
+    };
+
+    document.querySelectorAll('[data-ms-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        movesetActiveTab = btn.dataset.msTab;
+        document.querySelectorAll('[data-ms-tab]').forEach(b => {
+          const act = b.dataset.msTab === movesetActiveTab;
+          b.classList.toggle('active', act);
+          b.setAttribute('aria-pressed', String(act));
+        });
+        refreshMovesetTableOnly();
+      });
+    });
+
+    const btnStrong = document.getElementById('btnMsStrongOnly');
+    if (btnStrong) {
+      btnStrong.addEventListener('click', () => {
+        movesetStrongOnly = !movesetStrongOnly;
+        btnStrong.classList.toggle('btn-primary', movesetStrongOnly);
+        btnStrong.setAttribute('aria-pressed', String(movesetStrongOnly));
+        refreshMovesetTableOnly();
+      });
+    }
 
     const btnGoTeam = document.getElementById('btnGoTeam');
     if (btnGoTeam) btnGoTeam.addEventListener('click', () => {
@@ -1906,6 +2080,12 @@
 
                       ${renderEvolutionChartHtml(m.id, true, dex.evo || '')}
 
+                      <div style="margin-top:8px">
+                        <button type="button" class="btn btn-sm" style="width:100%" data-open-moveset="${esc(m.name)}">
+                          ${I.svg('book', 13)} Xem toàn bộ chiêu Lên cấp, TM &amp; Đề xuất chiêu mạnh của ${esc(m.name)}
+                        </button>
+                      </div>
+
                       ${dex.build ? `
                         <div class="evo-tip-box" style="margin-top:8px">
                           <div><strong>Build W2:</strong> ${esc(dex.build)}</div>
@@ -2250,6 +2430,22 @@
     if (gridSlot) {
       bindSimMoveButtons(gridSlot);
       bindEvoInspectButtons(gridSlot);
+      gridSlot.querySelectorAll('[data-open-moveset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = DB.findLocal(btn.dataset.openMoveset);
+          if (!p) return;
+          S.data.activeTab = 'battle';
+          S.data.battleMode = 'wild';
+          S.data.customEnemy = p;
+          wildSearchQuery = p.name;
+          wildAbilityOverride = (p.abilities && p.abilities[0]) || '';
+          bossFormPreview = null;
+          S.save();
+          render();
+          const sec = document.getElementById('pokemonMovesetSection');
+          if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
     }
   }
 

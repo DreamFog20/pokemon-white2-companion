@@ -11,7 +11,26 @@ window.W2MoveAdvisor = (function () {
   const RECHARGE_MOVES = new Set([63, 307, 308, 338, 416, 459]);
   const TWO_TURN_SLOW = new Set([76, 143]); // SolarBeam, Sky Attack
   const TWO_TURN_SEMI = new Set([19, 91, 291, 340]); // Fly, Dig, Dive, Bounce
-  const RECOIL_OR_DROP = new Set([38, 126, 276, 315, 370, 394, 413, 434, 437, 452, 457, 528]);
+  const RECOIL_OR_DROP = new Set([38, 126, 276, 370, 394, 413, 452, 457, 528]);
+  const HARSH_SPA_DROP = new Set([315, 354, 434, 437]); // Overheat, Psycho Boost, Draco Meteor, Leaf Storm (-2 SpA)
+  // Exclude OHKO, suicidal, or unreliable gimmick moves from generic recommendations
+  const BANNED_RECOMMEND_MOVES = new Set([
+    12, 32, 90, 117, 120, 138, 153, 173, 175, 179, 218, 248, 253, 255, 264, 283, 329, 353, 364, 374, 387, 485, 515
+  ]);
+
+  const PREMIER_UTILITY = {
+    147: { score: 175, note: 'Gây Ngủ chính xác 100% — chiêu khống chế số 1 game!' },
+    79:  { score: 142, note: 'Gây Ngủ 75% giúp dễ setup hoặc bắt Pokémon' },
+    355: { score: 132, note: 'Hồi ngay 50% HP tối đa (trụ sân cực bền)' },
+    105: { score: 132, note: 'Hồi ngay 50% HP tối đa (trụ sân cực bền)' },
+    235: { score: 120, note: 'Hồi 50% HP (67% dưới trời Nắng)' },
+    236: { score: 120, note: 'Hồi 50% HP tối đa' },
+    303: { score: 128, note: 'Hồi 50% HP tối đa' },
+    261: { score: 124, note: 'Gây Bỏng — giảm một nửa Attack địch vật lý!' },
+    86:  { score: 122, note: 'Gây Tê liệt — cắt 75% Speed địch cực dễ đánh!' },
+    73:  { score: 126, note: 'Hút 1/8 HP địch mỗi lượt, cực hợp tanker hệ Cỏ' },
+    92:  { score: 112, note: 'Độc nặng rút máu tăng dần — trị các con siêu trâu' }
+  };
 
   const SETUP_MOVES = {
     14:  { style: 'phys', note: 'Tăng +2 Attack — càn quét cả đội hình Boss vật lý' },
@@ -109,6 +128,7 @@ window.W2MoveAdvisor = (function () {
 
     if (RECHARGE_MOVES.has(id)) factor *= 0.60;
     else if (TWO_TURN_SLOW.has(id)) factor *= 0.65;
+    else if (HARSH_SPA_DROP.has(id)) factor *= 0.78;
     else if (id === 91) factor *= 0.92; // Dig is practical in W2 story before Earthquake
     else if (TWO_TURN_SEMI.has(id)) factor *= 0.86;
     else if (RECOIL_OR_DROP.has(id)) factor *= 0.94;
@@ -378,6 +398,7 @@ window.W2MoveAdvisor = (function () {
     const prefStyle = effAtk >= effSpA + 15 ? 'phys' : (effSpA >= effAtk + 15 ? 'spec' : 'both');
 
     for (const [mid, src] of candidates.entries()) {
+      if (BANNED_RECOMMEND_MOVES.has(mid)) continue;
       const mv = getMoveData(mid);
       if (!mv) continue;
 
@@ -530,9 +551,219 @@ window.W2MoveAdvisor = (function () {
     return results;
   }
 
+  /**
+   * Build the complete PokemonDB-style learnset view + Top 4 Recommended Strong Moves
+   * for any Gen 1-5 Pokemon (or Alternate Form) in Pokémon White 2.
+   */
+  function getLearnsetView(pokemon, currentStage = 5) {
+    if (!pokemon) return null;
+    const DB = window.W2PokemonDB;
+    const TC = window.W2TypeCalc;
+    const curStage = Math.max(1, Math.min(10, Number(currentStage) || 5));
+    const pDex = DB ? (DB.findLocal(pokemon.name) || DB.findLocal(String(pokemon.id || ''))) : null;
+    const baseStats = pokemon.stats || pokemon.baseStats || (pDex && pDex.stats) || [70, 70, 70, 70, 70, 70];
+    const lsId = pokemon.spriteId || (pDex && pDex.spriteId) || pokemon.id;
+    const ls = window.W2_LEARNSETS && (window.W2_LEARNSETS[lsId] || window.W2_LEARNSETS[pokemon.id]);
+    if (!ls) return null;
+
+    const types = pokemon.types || (pDex && pDex.types) || ['normal'];
+    const ability = pokemon.ability || (pokemon.abilities && pokemon.abilities[0]) || (pDex && pDex.abilities && pDex.abilities[0]) || '';
+    const mockMon = { id: pokemon.id, types, ability, stats: baseStats };
+
+    const abLow = ability.toLowerCase();
+    const effAtk = baseStats[1] * ((abLow.includes('huge power') || abLow.includes('pure power')) ? 2 : 1);
+    const effSpA = baseStats[3];
+    const prefStyle = effAtk >= effSpA + 15 ? 'phys' : (effSpA >= effAtk + 15 ? 'spec' : 'both');
+    const isDefensive = (baseStats[2] + baseStats[4]) >= (effAtk + effSpA) + 25;
+
+    // Collect every unique learnable move with its best source for scoring
+    const bestSource = new Map();
+    const putSrc = (mid, rank, badge, where, stage, kind) => {
+      const prev = bestSource.get(mid);
+      if (!prev || rank < prev.rank || (rank === prev.rank && stage < prev.stage)) {
+        bestSource.set(mid, { rank, badge, where, stage, kind });
+      }
+    };
+
+    for (const [mid, lv] of (ls.l || [])) {
+      putSrc(mid, 1, lv <= 1 ? 'Lv.1' : `Lv.${lv}`, lv <= 1 ? 'Sẵn có / Move Relearner' : `Học ở Lv.${lv}`, 1, 'level');
+    }
+    for (const mid of (ls.m || [])) {
+      const src = window.W2_TM_SOURCES && window.W2_TM_SOURCES[mid];
+      const code = (src && src[1]) || (window.W2_ALL_TM_CODES && window.W2_ALL_TM_CODES[mid]) || 'TM';
+      const st = src ? src[2] : 10;
+      const where = src ? src[3] : 'TM trong White 2';
+      putSrc(mid, src ? 2 : 5, code, where, st, 'tm');
+    }
+    for (const mid of (ls.u || [])) {
+      const src = window.W2_TUTOR_SOURCES && window.W2_TUTOR_SOURCES[mid];
+      if (!src) continue;
+      putSrc(mid, 3, src[1], src[3], src[2], 'tutor');
+    }
+
+    // Score every move for general White 2 strength (STAB + Stat Fit + Gen 5 BP + Coverage value)
+    const scoredAll = [];
+    for (const [mid, src] of bestSource.entries()) {
+      if (BANNED_RECOMMEND_MOVES.has(mid)) continue;
+      const mv = getMoveData(mid);
+      if (!mv) continue;
+
+      if (SETUP_MOVES[mid]) {
+        const sInfo = SETUP_MOVES[mid];
+        if (sInfo.style !== 'both' && prefStyle !== 'both' && sInfo.style !== prefStyle) continue;
+        const tier = [483, 504, 349, 14, 417, 489].includes(mid) ? 162 : 122;
+        scoredAll.push({
+          id: mid, mv, isStab: false, isUtil: true, score: tier,
+          reason: sInfo.note, ...src
+        });
+        continue;
+      }
+
+      if (PREMIER_UTILITY[mid]) {
+        const uInfo = PREMIER_UTILITY[mid];
+        // Give Sleep/Spore & Recovery/Status high value (extra boost for defensive mons)
+        const bonus = (mid === 147 || mid === 79) ? 0 : (isDefensive ? 24 : -12);
+        const sc = uInfo.score + bonus;
+        if (sc >= 118) {
+          scoredAll.push({
+            id: mid, mv, isStab: false, isUtil: true, score: sc,
+            reason: uInfo.note, ...src
+          });
+        }
+        continue;
+      }
+
+      if (mv.category === 'stat') continue;
+      const effBP = getEffectiveBasePower(mv, mockMon, baseStats);
+      if (effBP < 50) continue;
+      const statFit = getStatFit(mv.category, mockMon, baseStats);
+      if (statFit < 0.55) continue;
+
+      const isStab = types.includes(mv.type);
+      // Count how many of the 17 Gen 5 types this move hits 2x (coverage breadth!)
+      let seBreadth = 0;
+      for (const dt of window.W2_TYPES) {
+        if (TC.getSingleMult(mv.type, dt) >= 2) seBreadth++;
+      }
+      const stabMult = isStab ? 1.5 : 1.0;
+      const prioBonus = PRIORITY_MOVES.has(mid) ? 16 : 0;
+      const multiBonus = (MULTIHIT_MOVES.has(mid) && abLow.includes('skill link')) ? 28 : 0;
+      const storyBonus = src.stage <= 9 ? 10 : 0; // slight preference for main-story obtainable moves over post-game TMs
+      const sc = Math.round(effBP * stabMult * statFit + seBreadth * 5.5 + prioBonus + multiBonus + storyBonus);
+
+      const reason = isStab
+        ? `Chiêu STAB ${window.W2_TYPE_META[mv.type].vi} chủ lực (${mv.power || effBP} BP)`
+        : (PRIORITY_MOVES.has(mid)
+          ? `Đòn ưu tiên đánh trước · Phủ hệ ${window.W2_TYPE_META[mv.type].vi}`
+          : `Chiêu phủ hệ ${window.W2_TYPE_META[mv.type].vi} mạnh (khắc 2x ${seBreadth} hệ)`);
+
+      scoredAll.push({
+        id: mid, mv, bp: mv.id === 216 ? effBP : (mv.power || effBP),
+        isStab, isUtil: false, score: sc, reason, ...src
+      });
+    }
+
+    scoredAll.sort((a, b) => b.score - a.score);
+
+    // Pick Top 4 diverse moveset: best STAB for each own type (max 2) + best coverage / 1 top setup-utility
+    const recommended = [];
+    const usedTypes = new Set();
+    let utilCount = 0;
+
+    // Pass 1: Best STAB per own type
+    for (const ownType of types) {
+      const bestStab = scoredAll.find(x => !x.isUtil && x.mv.type === ownType && x.score >= 95);
+      if (bestStab && !recommended.some(r => r.id === bestStab.id)) {
+        recommended.push(bestStab);
+        usedTypes.add(ownType);
+      }
+    }
+    // Pass 2: Fill up to 4 with top coverage & at most 1 setup/utility
+    for (const item of scoredAll) {
+      if (recommended.length >= 4) break;
+      if (recommended.some(r => r.id === item.id)) continue;
+      if (item.isUtil) {
+        if (utilCount >= 1) continue;
+        utilCount++;
+        recommended.push(item);
+        continue;
+      }
+      if (usedTypes.has(item.mv.type)) continue;
+      usedTypes.add(item.mv.type);
+      recommended.push(item);
+    }
+    // Pass 3: If still < 4 (e.g. shallow early movepool), allow second move of same type
+    for (const item of scoredAll) {
+      if (recommended.length >= 4) break;
+      if (recommended.some(r => r.id === item.id)) continue;
+      if (item.isUtil && utilCount >= 1) continue;
+      if (item.isUtil) utilCount++;
+      recommended.push(item);
+    }
+
+    const topIds = new Set(recommended.map(r => r.id));
+    const goodIds = new Set(scoredAll.filter(x => !topIds.has(x.id) && x.score >= 112).slice(0, 10).map(x => x.id));
+    const tierOf = id => topIds.has(id) ? 'top' : (goodIds.has(id) ? 'good' : '');
+
+    const levelUp = (ls.l || []).map(([mid, lv]) => {
+      const mv = getMoveData(mid);
+      if (!mv) return null;
+      return {
+        lv, id: mid, name: mv.name, type: mv.type, category: mv.category,
+        bp: mv.power, acc: mv.acc, isStab: mv.category !== 'stat' && types.includes(mv.type),
+        tier: tierOf(mid)
+      };
+    }).filter(Boolean);
+
+    const tm = (ls.m || []).map(mid => {
+      const mv = getMoveData(mid);
+      if (!mv) return null;
+      const src = window.W2_TM_SOURCES && window.W2_TM_SOURCES[mid];
+      const code = (src && src[1]) || (window.W2_ALL_TM_CODES && window.W2_ALL_TM_CODES[mid]) || 'TM';
+      const stage = src ? src[2] : null;
+      const where = src ? src[3] : '';
+      return {
+        code, id: mid, name: mv.name, type: mv.type, category: mv.category,
+        bp: mv.power, acc: mv.acc, isStab: mv.category !== 'stat' && types.includes(mv.type),
+        stage, where, unlockedNow: stage !== null ? stage <= curStage : false,
+        tier: tierOf(mid)
+      };
+    }).filter(Boolean);
+
+    const tutor = (ls.u || []).map(mid => {
+      const mv = getMoveData(mid);
+      const src = window.W2_TUTOR_SOURCES && window.W2_TUTOR_SOURCES[mid];
+      if (!mv || !src) return null;
+      return {
+        costBadge: src[1], stage: src[2], where: src[3], unlockedNow: src[2] <= curStage,
+        id: mid, name: mv.name, type: mv.type, category: mv.category,
+        bp: mv.power, acc: mv.acc, isStab: mv.category !== 'stat' && types.includes(mv.type),
+        tier: tierOf(mid)
+      };
+    }).filter(Boolean);
+
+    const recList = recommended.map(r => ({
+      id: r.id,
+      name: r.mv.name,
+      type: r.mv.type,
+      category: r.mv.category,
+      bp: r.bp || r.mv.power || 0,
+      acc: r.mv.acc,
+      isStab: r.isStab,
+      sourceBadge: r.badge,
+      sourceWhere: r.where,
+      stage: r.stage,
+      unlockedNow: r.stage <= curStage,
+      reason: r.reason
+    }));
+
+    return { recommended: recList, levelUp, tm, tutor };
+  }
+
   return {
     recommendForPokemon,
     recommendForTeam,
+    getLearnsetView,
     getMoveData
   };
 })();
