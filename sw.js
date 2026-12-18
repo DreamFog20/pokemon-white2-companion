@@ -4,8 +4,8 @@
 // on first visit so the app works seamlessly offline on mobile & desktop!
 // ============================================================================
 
-const APP_CACHE = 'unova-dex-app-v3.0';
-const MEDIA_CACHE = 'unova-dex-media-v3.0';
+const APP_CACHE = 'unova-dex-app-v3.0.1';
+const MEDIA_CACHE = 'unova-dex-media-v3.0.1';
 
 const CORE_ASSETS = [
   './',
@@ -13,6 +13,9 @@ const CORE_ASSETS = [
   './manifest.json',
   './css/styles.css',
   './assets/unova-dex.png',
+  './assets/unova-dex-192.png',
+  './assets/unova-dex-512.png',
+  './assets/unova-dex-maskable-512.png',
   './assets/unova-dex.ico',
   './js/icons.js',
   './js/data-types.js',

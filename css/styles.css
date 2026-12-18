@@ -2961,7 +2961,9 @@ button.move-chip:hover {
 
 /* Mobile Polish: Tighter Chrome + >= 40px Touch Targets */
 @media (max-width: 640px) {
-  .header-inner { padding: 7px 10px; gap: 6px; }
+  .app-header { padding: 6px 10px; }
+  .header-inner { padding: 0; gap: 6px; }
+  #btnCompactMode { display: none; }
   .brand-title { font-size: 14.5px; }
   .status-strip { padding: 6px 10px; gap: 8px; font-size: 12px; margin-bottom: 10px; }
   .btn-sm,

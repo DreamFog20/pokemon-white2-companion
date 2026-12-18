@@ -316,11 +316,11 @@ window.W2SavParser = (function () {
       throw new Error('Không đọc được đội hình Gen 5 trong file này. Hãy kiểm tra đúng file save .sav / .dsv của Pokémon White 2 (hoặc Black 2).');
     }
 
-    // Prefer valid B2W2 magic, then newer playtime / save counter
+    // Prefer valid B2W2 magic, then monotonic saveCounter, then playtime
     valid.sort((a, b) =>
       (Number(b.magicValid) - Number(a.magicValid)) ||
-      (b.playtimeSeconds - a.playtimeSeconds) ||
-      (b.saveCounter - a.saveCounter)
+      (b.saveCounter - a.saveCounter) ||
+      (b.playtimeSeconds - a.playtimeSeconds)
     );
 
     const best = valid[0];

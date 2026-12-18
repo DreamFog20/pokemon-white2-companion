@@ -400,6 +400,19 @@
     `;
   }
 
+  function applySampleTeamShowcase() {
+    S.loadSampleTeam();
+    S.data.trainerMeta = null;
+    S.data.currentStage = 5;
+    S.data.selectedBossId = 'gym5-clay';
+    S.data.selectedBossSlot = 0;
+    S.data.bossGroupFilter = 'gym';
+    S.data.dismissedOnboarding = true;
+    S.save();
+    toast('Đã nạp team mẫu giữa game (Gym 5 Clay · Cap Lv.33) để bạn trải nghiệm ngay!');
+    render();
+  }
+
   function bindOnboardingEvents() {
     const btnDismiss = document.getElementById('btnDismissOnboarding');
     if (btnDismiss) {
@@ -435,15 +448,7 @@
     if (btnGuide) btnGuide.addEventListener('click', () => openHelpModal());
     const btnSamp = document.getElementById('btnOnboardSample');
     if (btnSamp) {
-      btnSamp.addEventListener('click', () => {
-        S.loadSampleTeam();
-        S.data.currentStage = 5;
-        S.data.selectedBossId = 'gym5-clay';
-        S.data.dismissedOnboarding = true;
-        S.save();
-        toast('Đã nạp team mẫu giữa game (Gym 5 Clay) để bạn trải nghiệm ngay!');
-        render();
-      });
+      btnSamp.addEventListener('click', () => applySampleTeamShowcase());
     }
   }
 
@@ -1552,11 +1557,7 @@
     });
 
     const btnSample = document.getElementById('btnLoadSampleFromBattle');
-    if (btnSample) btnSample.addEventListener('click', () => {
-      S.loadSampleTeam();
-      toast('Đã nạp team mẫu White 2!');
-      render();
-    });
+    if (btnSample) btnSample.addEventListener('click', () => applySampleTeamShowcase());
 
     const btnJumpMove = document.getElementById('btnJumpToMovePlan');
     if (btnJumpMove) btnJumpMove.addEventListener('click', () => {
@@ -1638,11 +1639,7 @@
     });
 
     const btnSamplePlan = document.getElementById('btnLoadSamplePlan');
-    if (btnSamplePlan) btnSamplePlan.addEventListener('click', () => {
-      S.loadSampleTeam();
-      toast('Đã nạp team mẫu White 2!');
-      render();
-    });
+    if (btnSamplePlan) btnSamplePlan.addEventListener('click', () => applySampleTeamShowcase());
 
     const planBossSel = document.getElementById('planBossSelect');
     if (planBossSel) {
@@ -2329,7 +2326,8 @@
                               ${I.svg('skull', 12)} ${m.fainted ? 'RIP' : 'Ngất'}
                             </button>
                           ` : ''}
-                          <button class="btn btn-danger btn-sm" data-remove-uid="${m.uid}" aria-label="Xóa ${esc(m.name)} khỏi team">${I.svg('x', 13)}</button>
+                          <button type="button" class="btn btn-sm" data-bench-uid="${m.uid}" aria-label="Cất ${esc(m.name)} vào PC Box dự bị" title="Cất vào PC Box dự bị (giữ nguyên Lv, chiêu &amp; chỉ số)">${I.svg('box', 13)}</button>
+                          <button class="btn btn-danger btn-sm" data-remove-uid="${m.uid}" aria-label="Xóa ${esc(m.name)} khỏi team" title="Xóa khỏi Team">${I.svg('x', 13)}</button>
                         </div>
                       </div>
                       <div class="enemy-meta-row" style="margin-top:4px">
@@ -2485,12 +2483,9 @@
 
                       ${renderEvolutionChartHtml(m.id, true, dex.evo || '', m.uid)}
 
-                      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
-                        <button type="button" class="btn btn-sm" style="flex:1;min-width:180px" data-open-moveset="${esc(m.name)}">
-                          ${I.svg('book', 13)} Xem chiêu Lên cấp, TM &amp; Đề xuất
-                        </button>
-                        <button type="button" class="btn btn-sm" data-bench-uid="${m.uid}" title="Cất ${esc(m.name)} sang PC Box dự bị (giữ nguyên Lv, chiêu & chỉ số)">
-                          ${I.svg('box', 13)} Cất vào PC Box
+                      <div style="margin-top:8px">
+                        <button type="button" class="btn btn-sm" style="width:100%" data-open-moveset="${esc(m.name)}">
+                          ${I.svg('book', 13)} Xem toàn bộ chiêu Lên cấp, TM &amp; Đề xuất chiêu mạnh của ${esc(m.name)}
                         </button>
                       </div>
 
@@ -2677,11 +2672,7 @@
     });
 
     const btnSample = document.getElementById('btnTeamSample');
-    if (btnSample) btnSample.addEventListener('click', () => {
-      S.loadSampleTeam();
-      toast('Đã nạp team mẫu White 2!');
-      render();
-    });
+    if (btnSample) btnSample.addEventListener('click', () => applySampleTeamShowcase());
 
     const btnClear = document.getElementById('btnTeamClear');
     if (btnClear) {
@@ -3262,7 +3253,7 @@
       </div>
 
       <div class="routes-info-note">
-        <strong>Lưu ý:</strong> Mục này tuyển chọn <strong>${window.W2_ENCOUNTERS.length} Pokémon tiêu biểu dễ chơi &amp; độc quyền Pokémon White 2</strong> theo từng giai đoạn Gym (không phải toàn bộ cỏ hoang). Để tra đủ toàn bộ <strong>649 loài Gen 1–5</strong>, hãy dùng ô tìm kiếm ở tab <strong>Soi Trận → Pokémon lẻ</strong>!
+        <strong>Lưu ý:</strong> Mục này tuyển chọn <strong>${window.W2_ENCOUNTERS.length} Pokémon tiêu biểu dễ chơi &amp; độc quyền Pokémon White 2</strong> theo từng giai đoạn Gym (không phải toàn bộ cỏ hoang). Để tra đủ toàn bộ <strong>649 loài Gen 1–5</strong>, hãy dùng ô tìm kiếm ở tab <strong>Soi Trận &amp; Gym → Tra nhanh</strong>!
       </div>
 
       <div id="routesGridSlot">${renderRoutesGridHtml()}</div>
