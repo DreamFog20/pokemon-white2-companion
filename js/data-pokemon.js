@@ -212,26 +212,90 @@ window.W2_GEN5_TYPE_OVERRIDES = {
 
 window.W2PokemonDB = {
   _byName: {},
+  _byNorm: {},
   _byId: {},
+  _all: [],
   _apiCache: {},
 
-  init() {
-    for (const p of window.W2_POKEMON_LIST) {
-      this._byName[p.name.toLowerCase()] = p;
-      this._byId[p.id] = p;
+  _norm(str) {
+    return String(str || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  },
+
+  _levenshtein(a, b) {
+    const m = a.length;
+    const n = b.length;
+    if (m === 0) return n;
+    if (n === 0) return m;
+    let prev = new Array(n + 1);
+    let curr = new Array(n + 1);
+    for (let j = 0; j <= n; j++) prev[j] = j;
+    for (let i = 1; i <= m; i++) {
+      curr[0] = i;
+      const ca = a.charCodeAt(i - 1);
+      for (let j = 1; j <= n; j++) {
+        const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+        curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      }
+      const tmp = prev; prev = curr; curr = tmp;
     }
+    return prev[n];
+  },
+
+  _isSubseq(needle, hay) {
+    let i = 0;
+    for (let j = 0; j < hay.length && i < needle.length; j++) {
+      if (hay.charCodeAt(j) === needle.charCodeAt(i)) i++;
+    }
+    return i === needle.length;
+  },
+
+  _register(p, overwriteId = true) {
+    const key = p.name.toLowerCase();
+    const nKey = this._norm(p.name);
+    this._byName[key] = p;
+    if (nKey) this._byNorm[nKey] = p;
+    if (overwriteId && !p.spriteId) this._byId[p.id] = p;
+  },
+
+  init() {
+    // 1. Load complete offline Gen 1-5 Pokedex (all 649 species)
+    if (Array.isArray(window.W2_POKEDEX_649)) {
+      for (const row of window.W2_POKEDEX_649) {
+        const p = {
+          id: row[0],
+          name: row[1],
+          types: row[2],
+          stats: row[3],
+          abilities: row[4] && row[4].length ? row[4] : ['—']
+        };
+        this._register(p, true);
+      }
+    }
+    // 2. Overlay curated White 2 entries (preserving Vietnamese evo/build guides & special forms like Rotom-Wash)
+    for (const p of window.W2_POKEMON_LIST) {
+      const existing = !p.spriteId ? this._byId[p.id] : null;
+      const merged = existing
+        ? {
+            ...existing,
+            ...p,
+            abilities: p.abilities && p.abilities.length ? p.abilities : existing.abilities
+          }
+        : p;
+      this._register(merged, !p.spriteId);
+    }
+    // 3. Load cached alternate forms from PokéAPI
     try {
       const cached = localStorage.getItem('pkmn_w2_pokeapi_cache');
       if (cached) {
         this._apiCache = JSON.parse(cached);
         for (const p of Object.values(this._apiCache)) {
-          if (!this._byName[p.name.toLowerCase()]) {
-            this._byName[p.name.toLowerCase()] = p;
-            this._byId[p.id] = p;
+          if (p && p.name && !this._byName[p.name.toLowerCase()]) {
+            this._register(p, false);
           }
         }
       }
     } catch (_) {}
+    this._all = Object.values(this._byName).sort((a, b) => a.id - b.id || a.name.localeCompare(b.name));
   },
 
   FORM_SPRITE_IDS: {
@@ -249,24 +313,77 @@ window.W2PokemonDB = {
 
   findLocal(query) {
     if (!query) return null;
-    const q = String(query).trim().toLowerCase();
+    const raw = String(query).trim();
+    const q = raw.toLowerCase();
     if (this._byName[q]) return this._byName[q];
-    if (/^\d+$/.test(q) && this._byId[Number(q)]) return this._byId[Number(q)];
-    return Object.values(this._byName).find(p => p.name.toLowerCase().includes(q)) || null;
+    const numMatch = raw.match(/^#?(\d+)$/);
+    if (numMatch && this._byId[Number(numMatch[1])]) return this._byId[Number(numMatch[1])];
+    const nq = this._norm(q);
+    if (nq && this._byNorm[nq]) return this._byNorm[nq];
+    if (!nq) return null;
+    return this._all.find(p => this._norm(p.name).startsWith(nq))
+      || this._all.find(p => this._norm(p.name).includes(nq))
+      || null;
   },
 
-  searchLocal(query, limit = 15) {
-    const q = String(query || '').trim().toLowerCase();
-    const all = Object.values(this._byName);
-    if (!q) return window.W2_POKEMON_LIST.slice(0, limit);
-    return all
-      .filter(p => p.name.toLowerCase().includes(q) || String(p.id) === q)
-      .sort((a, b) => {
-        const aStarts = a.name.toLowerCase().startsWith(q) ? 0 : 1;
-        const bStarts = b.name.toLowerCase().startsWith(q) ? 0 : 1;
-        return aStarts - bStarts || a.id - b.id;
-      })
-      .slice(0, limit);
+  searchLocal(query, limit = 12) {
+    const raw = String(query || '').trim();
+    if (!raw) return window.W2_POKEMON_LIST.slice(0, limit);
+    const q = raw.toLowerCase();
+    const numMatch = raw.match(/^#?(\d+)$/);
+
+    if (numMatch) {
+      const digits = numMatch[1];
+      const exactId = Number(digits);
+      return this._all
+        .filter(p => String(p.id).startsWith(digits))
+        .sort((a, b) => (a.id === exactId ? -1 : b.id === exactId ? 1 : a.id - b.id))
+        .slice(0, limit);
+    }
+
+    const nq = this._norm(q);
+    if (!nq) return [];
+    const maxDist = nq.length >= 6 ? 2 : 1;
+    const scored = [];
+
+    for (const p of this._all) {
+      const nn = this._norm(p.name);
+      let score = -1;
+
+      if (nn === nq) {
+        score = 0;
+      } else if (nn.startsWith(nq)) {
+        score = 10 + (nn.length - nq.length) * 0.05;
+      } else {
+        const idx = nn.indexOf(nq);
+        if (idx !== -1) {
+          score = 25 + idx + (nn.length - nq.length) * 0.05;
+        } else if (nq.length >= 3) {
+          const fullDist = this._levenshtein(nq, nn);
+          const prefA = nn.slice(0, nq.length);
+          const prefB = nn.slice(0, Math.min(nn.length, nq.length + 1));
+          const prefDist = Math.min(this._levenshtein(nq, prefA), this._levenshtein(nq, prefB));
+          const sameStart = nn[0] === nq[0];
+
+          if (fullDist <= maxDist && (sameStart || fullDist <= 1)) {
+            score = 50 + fullDist * 14 + Math.abs(nn.length - nq.length);
+          } else if (sameStart && prefDist <= 1 && nn.length >= nq.length) {
+            score = 68 + prefDist * 12 + (nn.length - nq.length) * 0.5;
+          } else if (sameStart && this._isSubseq(nq, nn) && nn.length - nq.length <= 4) {
+            score = 84 + (nn.length - nq.length) * 3;
+          }
+        }
+      }
+
+      if (score >= 0) {
+        // Slight preference for curated White 2 species on exact ties
+        const curatedBonus = p.build ? -0.02 : 0;
+        scored.push({ p, score: score + curatedBonus });
+      }
+    }
+
+    scored.sort((a, b) => a.score - b.score || a.p.id - b.p.id);
+    return scored.slice(0, limit).map(x => x.p);
   },
 
   normalizePokeApiSlug(query) {
@@ -304,19 +421,29 @@ window.W2PokemonDB = {
   },
 
   async fetchFromPokeAPI(query) {
-    const local = this.findLocal(query);
-    if (local && (local.name.toLowerCase() === String(query).trim().toLowerCase() || String(local.id) === String(query).trim())) {
-      return local;
-    }
+    const raw = String(query || '').trim();
+    const qLow = raw.toLowerCase();
+    const nq = this._norm(qLow);
+    const numMatch = raw.match(/^#?(\d+)$/);
+
+    // 1. Instant offline lookup for all 649 Gen 1-5 Pokemon (exact name, normalized name, or #ID)
+    if (this._byName[qLow]) return this._byName[qLow];
+    if (numMatch && this._byId[Number(numMatch[1])]) return this._byId[Number(numMatch[1])];
+    if (nq && this._byNorm[nq]) return this._byNorm[nq];
+
+    // If query has no hyphen (not an alternate form like rotom-heat), check fuzzy local match first!
+    const topFuzzy = this.searchLocal(raw, 1)[0] || null;
+    if (topFuzzy && !raw.includes('-')) return topFuzzy;
+
     const slug = this.normalizePokeApiSlug(query);
-    if (!slug) return null;
+    if (!slug) return topFuzzy;
     if (this._apiCache[slug]) return this._apiCache[slug];
 
     try {
       const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${slug}`);
-      if (!res.ok) return local || null;
+      if (!res.ok) return topFuzzy;
       const data = await res.json();
-      if (data.id > 649) {
+      if (data.id > 649 && data.id < 10000) {
         return { error: `${data.name} thuộc Gen 6+ (không có trong Pokémon White 2 — chỉ tới #649 Genesect).` };
       }
       let types = data.types
@@ -347,14 +474,14 @@ window.W2PokemonDB = {
       };
 
       this._apiCache[slug] = record;
-      this._byName[record.name.toLowerCase()] = record;
-      this._byId[record.id] = record;
+      this._register(record, false);
+      this._all = Object.values(this._byName).sort((a, b) => a.id - b.id || a.name.localeCompare(b.name));
       try {
         localStorage.setItem('pkmn_w2_pokeapi_cache', JSON.stringify(this._apiCache));
       } catch (_) {}
       return record;
     } catch (_) {
-      return local || null;
+      return topFuzzy;
     }
   }
 };

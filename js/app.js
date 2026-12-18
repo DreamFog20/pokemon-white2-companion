@@ -309,8 +309,13 @@
         if (visible && activeIdx >= 0 && items[activeIdx]) {
           items[activeIdx].click();
         } else {
-          listEl.style.display = 'none';
-          onPickApi(inputEl.value);
+          const firstLocal = listEl.querySelector('[data-ac-local]');
+          if (visible && firstLocal) {
+            firstLocal.click();
+          } else {
+            listEl.style.display = 'none';
+            onPickApi(inputEl.value);
+          }
         }
       }
     });
