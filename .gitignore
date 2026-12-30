@@ -12,6 +12,7 @@ dist/
 *.sav
 *.dsv
 pokemon-white2-save-*.json
+sync-cache/
 
 # OS junk
 .DS_Store

@@ -4,8 +4,8 @@
 // on first visit so the app works seamlessly offline on mobile & desktop!
 // ============================================================================
 
-const APP_CACHE = 'unova-dex-app-v3.0.1';
-const MEDIA_CACHE = 'unova-dex-media-v3.0.1';
+const APP_CACHE = 'unova-dex-app-v3.1';
+const MEDIA_CACHE = 'unova-dex-media-v3.1';
 
 const CORE_ASSETS = [
   './',
@@ -59,6 +59,9 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
+
+  // 0. Never cache local DSi Sync Bridge API calls
+  if (url.pathname.startsWith('/api/')) return;
 
   // 1. Same-origin app shell: network-first with instant cache fallback so updates arrive promptly
   if (url.origin === self.location.origin) {

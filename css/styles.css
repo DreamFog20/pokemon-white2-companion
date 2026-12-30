@@ -2981,3 +2981,115 @@ button.move-chip:hover {
   }
   .pcbox-swap-grid { grid-template-columns: 1fr; }
 }
+
+/* ============================================================================
+   V3.1: Wireless DSi Wi-Fi Sync Modal, SD Browser & Cross-Device #sync Link
+   ============================================================================ */
+.bridge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--good-ink);
+  box-shadow: 0 0 6px var(--good-ink);
+  flex-shrink: 0;
+}
+.bridge-dot[hidden] { display: none; }
+
+.dsi-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-well);
+}
+.dsi-status-bar.online {
+  border-color: var(--good-border);
+  background: var(--good-soft);
+}
+.dsi-status-bar.offline {
+  border-color: var(--warn-border);
+  background: var(--warn-soft);
+}
+
+.dsi-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.7fr);
+  gap: 8px;
+}
+.dsi-form-grid.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 520px) {
+  .dsi-form-grid,
+  .dsi-form-grid.two { grid-template-columns: 1fr; }
+}
+
+.ftp-browser-box {
+  background: var(--bg-well);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ftp-browser-list {
+  max-height: 190px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ftp-entry-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 9px;
+  min-height: 34px;
+  border-radius: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-primary);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.ftp-entry-btn:hover {
+  border-color: var(--accent);
+  background: var(--bg-card-hover);
+}
+.ftp-entry-btn.is-sav {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+.ftp-entry-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-link-area {
+  width: 100%;
+  min-height: 62px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  resize: vertical;
+  word-break: break-all;
+}

@@ -24,6 +24,16 @@ window.W2State = {
     compactMode: false,
     nuzlockeMode: false,
     dismissedOnboarding: false,
+    dsiSync: {
+      bridgeUrl: 'http://127.0.0.1:47200',
+      host: '',
+      port: 21,
+      user: '',
+      remotePath: '',
+      autoPoll: false,
+      lastEtag: '',
+      lastSyncAt: ''
+    },
     trainerMeta: null,
     team: [],
     pcBox: [],
@@ -44,6 +54,16 @@ window.W2State = {
         if (!this.data.caughtKeys || typeof this.data.caughtKeys !== 'object') {
           this.data.caughtKeys = {};
         }
+        this.data.dsiSync = Object.assign({
+          bridgeUrl: 'http://127.0.0.1:47200',
+          host: '',
+          port: 21,
+          user: '',
+          remotePath: '',
+          autoPoll: false,
+          lastEtag: '',
+          lastSyncAt: ''
+        }, this.data.dsiSync || {});
       }
     } catch (e) {
       console.warn('Could not load saved state:', e);
@@ -277,5 +297,114 @@ window.W2State = {
     }
     this.data = Object.assign({}, this.data, incoming);
     this.save();
+  },
+
+  encodeSyncPayload() {
+    const payload = {
+      v: 1,
+      st: Number(this.data.currentStage) || 1,
+      bs: this.data.selectedBossId || 'gym1-cheren',
+      bm: this.data.bossMode === 'challenge' ? 1 : 0,
+      ps: this.data.playerStarter || 'oshawott',
+      tr: this.data.trainerMeta
+        ? [this.data.trainerMeta.trainerName || 'Trainer', Number(this.data.trainerMeta.badgeCount) || 0]
+        : null,
+      t: (this.data.team || []).slice(0, 6).map(m => [
+        Number(m.id) || 0,
+        Number(m.level) || 20,
+        m.ability || '',
+        m.nature || '',
+        m.heldItemName || '',
+        (Array.isArray(m.moves) ? m.moves.map(x => Number(x.id) || 0).filter(Boolean) : []),
+        typeof m.friendship === 'number' ? m.friendship : null,
+        m.spriteId ? Number(m.spriteId) : 0,
+        m.isEgg ? 1 : 0,
+        (Array.isArray(m.moves) && m.moves.length) ? [] : (m.moveTypes || []),
+        Array.isArray(m.ivs) && m.ivs.length === 6 ? m.ivs : null,
+        Array.isArray(m.evs) && m.evs.length === 6 ? m.evs : null
+      ])
+    };
+    const json = JSON.stringify(payload);
+    const bytes = new TextEncoder().encode(json);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  },
+
+  applySyncPayload(encoded) {
+    const clean = String(encoded || '').trim().replace(/^#?sync=/i, '');
+    if (!clean) throw new Error('Mã đồng bộ trống.');
+    let b64 = clean.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const payload = JSON.parse(new TextDecoder().decode(bytes));
+    if (!payload || !Array.isArray(payload.t)) {
+      throw new Error('Link đồng bộ không hợp lệ hoặc bị cắt thiếu ký tự.');
+    }
+
+    const DB = window.W2PokemonDB;
+    const SC = window.W2StatCalc;
+    const movesDb = window.W2_MOVES_559 || {};
+
+    this.data.currentStage = Math.max(1, Math.min(10, Number(payload.st) || 1));
+    if (payload.bs) this.data.selectedBossId = payload.bs;
+    this.data.selectedBossSlot = 0;
+    this.data.bossMode = payload.bm ? 'challenge' : 'normal';
+    if (payload.ps) this.data.playerStarter = payload.ps;
+    this.data.trainerMeta = Array.isArray(payload.tr)
+      ? { trainerName: String(payload.tr[0] || 'Trainer'), badgeCount: Number(payload.tr[1]) || 0 }
+      : null;
+    this.data.dismissedOnboarding = true;
+    this.data.team = [];
+
+    for (const row of payload.t.slice(0, 6)) {
+      const [id, lv, ab, nat, item, mvIds, friend, spriteId, isEgg, extraTypes, ivs, evs] = row;
+      let dex = null;
+      if (spriteId && DB) {
+        const forms = DB.getForms(id) || [];
+        dex = forms.find(f => Number(f.spriteId) === Number(spriteId)) || null;
+      }
+      if (!dex && DB) dex = DB.findLocal(String(id));
+      if (!dex) dex = { id, name: `#${id}`, types: ['normal'], abilities: ab ? [ab] : [] };
+
+      const hp = (Array.isArray(ivs) && ivs.length === 6 && SC && SC.calcHiddenPower) ? SC.calcHiddenPower(ivs) : null;
+      const moves = [];
+      for (const mid of (Array.isArray(mvIds) ? mvIds : [])) {
+        if (mid === 237 && hp) {
+          const meta = window.W2_TYPE_META && window.W2_TYPE_META[hp.type];
+          moves.push({ id: mid, name: `Hidden Power [${meta ? meta.vi : hp.type} ${hp.power}]`, type: hp.type, category: 'spec', power: hp.power });
+        } else if (movesDb[mid]) {
+          const info = movesDb[mid];
+          moves.push({ id: mid, name: info[0], type: info[1], category: info[2] });
+        }
+      }
+      const nonStab = moves.length
+        ? [...new Set(moves.filter(mv => mv.category !== 'stat' && !(dex.types || []).includes(mv.type)).map(mv => mv.type))]
+        : (Array.isArray(extraTypes) ? extraTypes : []);
+      const realStats = (dex.stats && SC && SC.calcStats && (Array.isArray(ivs) || Array.isArray(evs)))
+        ? SC.calcStats(dex.stats, lv, ivs || undefined, evs || undefined, nat || '', id)
+        : null;
+
+      this.addToTeam(dex, {
+        spriteId: spriteId || dex.spriteId || null,
+        level: lv || 20,
+        ability: ab || (dex.abilities && dex.abilities[0]) || '',
+        nature: nat || '',
+        heldItemName: item || '',
+        moves,
+        moveNames: moves.map(x => x.name),
+        moveTypes: nonStab,
+        friendship: typeof friend === 'number' ? friend : null,
+        isEgg: !!isEgg,
+        ivs: Array.isArray(ivs) ? ivs : null,
+        evs: Array.isArray(evs) ? evs : null,
+        hiddenPower: hp,
+        realStats
+      });
+    }
+    this.save();
+    return { count: this.data.team.length, stage: this.data.currentStage };
   }
 };

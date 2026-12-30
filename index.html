@@ -63,6 +63,12 @@
         </button>
         <input id="savFileInput" type="file" accept=".sav,.dsv" style="display:none" />
 
+        <button id="btnDsiSyncHeader" class="icon-btn" title="Đồng bộ không dây từ DSi qua Wi-Fi hoặc gửi đội hình sang điện thoại">
+          <span class="btn-ico" data-static-ico="wifi"></span>
+          <span class="btn-label-hide-sm">Wi-Fi DSi</span>
+          <span id="dsiBridgeDot" class="bridge-dot" hidden aria-label="Bridge đang kết nối"></span>
+        </button>
+
         <button id="btnCompactMode" class="icon-btn" aria-pressed="false" title="Thu gọn thành cột dọc đặt cạnh giả lập DeSmuME / melonDS">
           <span class="btn-ico" data-static-ico="panelRight"></span>
           <span class="btn-label-hide-sm">Cột hẹp</span>
@@ -83,6 +89,10 @@
             <span class="btn-label-hide-sm">Sao lưu</span>
           </button>
           <div id="moreMenuDropdown" class="menu-dropdown" role="menu" hidden>
+            <button id="btnDsiSyncMenu" class="menu-item" role="menuitem">
+              <span class="btn-ico" data-static-ico="wifi"></span>
+              <span>Đồng bộ Wi-Fi DSi / Điện thoại</span>
+            </button>
             <button id="btnExport" class="menu-item" role="menuitem">
               <span class="btn-ico" data-static-ico="download"></span>
               <span>Lưu dữ liệu (JSON)</span>

@@ -1,16 +1,18 @@
-# Unova Tactical Dex — Pokémon White 2 Companion (v3.0)
+# Unova Tactical Dex — Pokémon White 2 Companion (v3.1)
 
 Công cụ web / desktop app gọn nhẹ, tiếng Việt, thiết kế riêng cho **Pokémon White 2 (Gen 5)** theo phong cách **Dark Mode OLED Tactical HUD + Swiss Light Mode** — chạy offline trực tiếp không cần Node.js hay server.
 
 * **Live Web App (GitHub Pages):** https://dreamfog20.github.io/pokemon-white2-companion/
 
-## Tính năng nổi bật (v3.0)
+## Tính năng nổi bật (v3.1)
 * **⚔️ Soi Trận, Kế Hoạch Cả Trận & Challenge Mode:**
   * Đầy đủ **25 trận Boss**: **8 Gym Leader**, **Rival Hugh** (Undella & Victory Road — tự đổi đội hình theo Starter Snivy / Tepig / Oshawott), **Zinzolin**, **Shadow Triad**, **Colress**, **White Kyurem**, **Ghetsis**, **4 Tứ Đại Thiên Vương**, **Champion Iris**, và trọn bộ **Post-game (Alder, Colress Rematch, N, Cynthia, Benga White Treehollow)** — kèm công tắc **Normal Mode / Challenge Mode**.
   * **Ma trận Kế Hoạch Cả Trận (Team bạn × Team Boss):** Xem toàn bộ matchup 1 màn hình, tự động phân công tối ưu *"ai đánh con nào"* và tự quét **PC Box** để gợi ý rút quân dự bị!
   * **Bộ tính chiến thuật Gen 5 chuẩn xác:** 17 hệ (chưa có Tiên; Thép kháng Ma/Bóng tối `½x`), **STAB `1.5x` theo đúng 4 chiêu thật từ `.sav`**, **Air Balloon** (Klinklang), **Focus Sash** (Haxorus), **Mold Breaker / Turboblaze / Teravolt** xuyên Ability phòng thủ, **Solid Rock / Filter (`0.75x`)**, **Huge Power / Pure Power (`×2` Attack)**, **Scrappy**, **Tinted Lens**, phân tích **Vật lý vs Đặc biệt**, và **Speed Check** so sánh tốc độ thật từ `.sav` với tốc độ ước tính của Boss.
-* **🎮 Bộ giải mã `.sav` Gen 5 toàn diện (DSi / DeSmuME / melonDS):**
-  * Kéo thả file `.sav` (512 KB) vào bất kỳ đâu trên trang hoặc bấm **Đọc .sav** (chỉ đọc).
+* **🎮 Bộ giải mã `.sav` Gen 5 & Đồng Bộ Không Dây Wi-Fi DSi (Không Cần Tháo Thẻ SD):**
+  * **Đồng bộ trực tiếp từ Nintendo DSi qua Wi-Fi (chỉ đọc 100%):** Chạy **DSi FTP** (`dsiftp.dsi`, hỗ trợ WPA2) hoặc `ftpd.nds` trên DSi + mở `Start-DSi-Sync.bat` (PowerShell chuẩn Windows, không cần cài Node/Python) → duyệt thư mục thẻ SD DSi và tải file `.sav` 512 KB dưới 1 giây ngay trong giao diện app! Hỗ trợ tự cập nhật (`Auto-Poll`) & mở trực tiếp trên điện thoại cùng mạng Wi-Fi.
+  * **Gửi đội hình sang Điện thoại không cần server (`#sync=`):** Nén toàn bộ Team (6 Pokémon, Level, 4 chiêu, Nature, Item, Friendship, IV/EV, Stage) thành 1 đường link ngắn mở ngay trên điện thoại.
+  * Kéo thả file `.sav` / `.dsv` (512 KB) vào bất kỳ đâu trên trang hoặc bấm **Đọc .sav** (chỉ đọc, tự kiểm tra 2 slot save theo `saveCounter` và cảnh báo nếu nạp nhầm Black 1/White 1).
   * Nhận diện đủ **164 Ability Gen 1–5**, **toàn bộ 559 chiêu thức Gen 1–5** (+ hệ, phân loại Vật lý/Đặc biệt/Hỗ trợ, PP), **Hidden Power chuẩn IVs Gen 5**, **Held Item**, **IVs**, **EVs**, **chỉ số thực (Real Stats)**, trạng thái **Trứng (Egg)**, **thanh Friendship** (báo mốc tiến hóa 220), số Huy hiệu và toàn bộ **24 PC Boxes** (tính chính xác Level theo đủ 6 đường cong EXP của 649 loài Gen 1–5).
 * **🎒 Team Của Tôi, Tiến Hóa 1 Chạm, Chỉnh Trực Tiếp 4 Chiêu & Cố Vấn Chiêu Đánh Gym:**
   * **Tiến hóa trực tiếp 1 chạm ngay trên thẻ Pokémon (không cần xóa đi thêm lại):** Tự hiện nút **`Tiến hóa →`** kèm điều kiện (tự bật sáng xanh *Đủ điều kiện* khi đạt Level/Friendship) và hỗ trợ cả tiến hóa nhiều nhánh (*Eevee*, *Gloom*, *Kirlia*...) hoặc bấm vào bất kỳ dạng nào trong **Chuỗi Tiến Hóa** để tiến hóa / hoàn tác ngay tại chỗ — giữ nguyên Level, 4 chiêu, Nature, vật phẩm, IVs/EVs và tự tính lại 6 chỉ số + Ability + STAB.

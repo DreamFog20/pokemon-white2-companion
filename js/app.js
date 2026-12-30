@@ -390,7 +390,8 @@
             <div class="small" style="font-weight:700;color:var(--ink-primary)">Cách 2 · Có sẵn file save White 2 (.sav / .dsv)</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
               <button type="button" class="btn btn-primary btn-sm" id="btnOnboardSav">${I.svg('gamepad', 14)} Chọn file .sav / .dsv</button>
-              <button type="button" class="btn btn-sm" id="btnOnboardSavGuide">${I.svg('helpCircle', 13)} Cách lấy file .sav?</button>
+              <button type="button" class="btn btn-sm" id="btnOnboardWifi">${I.svg('wifi', 13)} Đồng bộ Wi-Fi DSi</button>
+              <button type="button" class="btn btn-sm" id="btnOnboardSavGuide">${I.svg('helpCircle', 13)} Cách lấy .sav?</button>
               <button type="button" class="btn btn-sm" id="btnOnboardSample">${I.svg('zap', 13)} Dùng thử team mẫu</button>
             </div>
             <div class="small muted">Tự giải mã 6 Pokémon, 4 chiêu thật, IV/EV, Friendship, số Huy hiệu &amp; toàn bộ 24 PC Boxes (chỉ đọc).</div>
@@ -444,6 +445,8 @@
     });
     const btnSav = document.getElementById('btnOnboardSav');
     if (btnSav) btnSav.addEventListener('click', () => document.getElementById('savFileInput')?.click());
+    const btnWifi = document.getElementById('btnOnboardWifi');
+    if (btnWifi) btnWifi.addEventListener('click', () => openDsiSyncModal('wifi'));
     const btnGuide = document.getElementById('btnOnboardSavGuide');
     if (btnGuide) btnGuide.addEventListener('click', () => openHelpModal());
     const btnSamp = document.getElementById('btnOnboardSample');
@@ -3873,95 +3876,609 @@
   // ==========================================================================
   // .SAV FILE LOADER (PARTY + EV/IV/REAL STATS/ITEMS/EGG + ALL 24 PC BOXES)
   // ==========================================================================
+  async function loadSavArrayBuffer(buf, sourcePrefix = '') {
+    const parsed = window.W2SavParser.parseArrayBuffer(buf);
+    S.data.team = [];
+    for (const pm of parsed.party) {
+      let dex = DB.findLocal(String(pm.id));
+      if (!dex) dex = await DB.fetchFromPokeAPI(String(pm.id));
+      if (dex && !dex.error) {
+        const nonStabMoves = (pm.moveTypes || []).filter(t => !dex.types.includes(t));
+        S.addToTeam(dex, {
+          level: pm.level,
+          ability: pm.abilityName || (dex.abilities && dex.abilities[0]) || '',
+          heldItemName: pm.heldItemName || '',
+          isEgg: pm.isEgg,
+          moveTypes: nonStabMoves,
+          moveNames: pm.moveNames || [],
+          moves: pm.moves || [],
+          nature: pm.nature || '',
+          friendship: pm.friendship,
+          ivs: pm.ivs,
+          evs: pm.evs,
+          hiddenPower: pm.hiddenPower || null,
+          realStats: pm.realStats
+        });
+      }
+    }
+
+    // Hydrate any PC Box Pokémon missing from local curated list via PokéAPI
+    const pcBox = parsed.pcBox || [];
+    const unknownPcIds = [...new Set(
+      pcBox.filter(bm => !bm.isEgg && !DB.findLocal(String(bm.id))).map(bm => bm.id)
+    )];
+    if (unknownPcIds.length > 0) {
+      const results = await Promise.allSettled(
+        unknownPcIds.slice(0, 30).map(id => DB.fetchFromPokeAPI(String(id)))
+      );
+      const fetchedMap = {};
+      results.forEach((r, i) => {
+        if (r.status === 'fulfilled' && r.value && !r.value.error) {
+          fetchedMap[unknownPcIds[i]] = r.value;
+        }
+      });
+      for (const bm of pcBox) {
+        const f = fetchedMap[bm.id] || DB.findLocal(String(bm.id));
+        if (f && !f.error) {
+          bm.dex = { id: f.id, name: f.name, types: f.types, stats: f.stats, abilities: f.abilities };
+          if (!bm.realStats && f.stats) {
+            bm.realStats = SC.calcStats(f.stats, bm.level, bm.ivs, bm.evs, bm.nature, bm.id);
+          }
+        }
+      }
+    }
+
+    S.data.pcBox = pcBox;
+    pcBoxSearch = '';
+    pcBoxFilter = 'all';
+    expandedTeamUids.clear();
+    const detectedStarter = S.detectStarterFromIds([
+      ...parsed.party.map(p => p.id),
+      ...pcBox.map(p => p.id)
+    ]);
+    if (detectedStarter) S.data.playerStarter = detectedStarter;
+
+    S.data.trainerMeta = {
+      trainerName: parsed.trainerName,
+      playtime: parsed.playtime,
+      money: parsed.money,
+      badgeCount: parsed.badgeCount,
+      versionName: parsed.versionName || 'Pokémon White 2'
+    };
+    S.data.dismissedOnboarding = true;
+    S.data.currentStage = parsed.suggestedStage;
+    const nextBoss = window.W2_BOSSES.find(b => b.stage === parsed.suggestedStage && b.group === 'gym')
+      || window.W2_BOSSES.find(b => b.stage === parsed.suggestedStage);
+    if (nextBoss) {
+      S.data.selectedBossId = nextBoss.id;
+      S.data.selectedBossSlot = 0;
+      if (S.data.bossGroupFilter !== 'all') {
+        S.data.bossGroupFilter = nextBoss.group;
+      }
+    }
+    S.save();
+    const b2Note = parsed.versionId === 23 ? ' · Lưu ý: lộ trình/khu vực trong app theo White 2' : '';
+    toast(`${sourcePrefix}Đã nạp "${parsed.trainerName}" [${parsed.versionName}] (${parsed.badgeCount} huy hiệu • ${S.data.team.length} Party • ${S.data.pcBox.length} PC Box${b2Note})!`);
+    render();
+    return parsed;
+  }
+
   async function handleSavFile(file) {
     if (!file) return;
     try {
       const buf = await file.arrayBuffer();
-      const parsed = window.W2SavParser.parseArrayBuffer(buf);
-      S.data.team = [];
-      for (const pm of parsed.party) {
-        let dex = DB.findLocal(String(pm.id));
-        if (!dex) dex = await DB.fetchFromPokeAPI(String(pm.id));
-        if (dex && !dex.error) {
-          const nonStabMoves = (pm.moveTypes || []).filter(t => !dex.types.includes(t));
-          S.addToTeam(dex, {
-            level: pm.level,
-            ability: pm.abilityName || (dex.abilities && dex.abilities[0]) || '',
-            heldItemName: pm.heldItemName || '',
-            isEgg: pm.isEgg,
-            moveTypes: nonStabMoves,
-            moveNames: pm.moveNames || [],
-            moves: pm.moves || [],
-            nature: pm.nature || '',
-            friendship: pm.friendship,
-            ivs: pm.ivs,
-            evs: pm.evs,
-            hiddenPower: pm.hiddenPower || null,
-            realStats: pm.realStats
-          });
-        }
-      }
-
-      // Hydrate any PC Box Pokémon missing from local curated list via PokéAPI
-      const pcBox = parsed.pcBox || [];
-      const unknownPcIds = [...new Set(
-        pcBox.filter(bm => !bm.isEgg && !DB.findLocal(String(bm.id))).map(bm => bm.id)
-      )];
-      if (unknownPcIds.length > 0) {
-        const results = await Promise.allSettled(
-          unknownPcIds.slice(0, 30).map(id => DB.fetchFromPokeAPI(String(id)))
-        );
-        const fetchedMap = {};
-        results.forEach((r, i) => {
-          if (r.status === 'fulfilled' && r.value && !r.value.error) {
-            fetchedMap[unknownPcIds[i]] = r.value;
-          }
-        });
-        for (const bm of pcBox) {
-          const f = fetchedMap[bm.id] || DB.findLocal(String(bm.id));
-          if (f && !f.error) {
-            bm.dex = { id: f.id, name: f.name, types: f.types, stats: f.stats, abilities: f.abilities };
-            if (!bm.realStats && f.stats) {
-              bm.realStats = SC.calcStats(f.stats, bm.level, bm.ivs, bm.evs, bm.nature, bm.id);
-            }
-          }
-        }
-      }
-
-      S.data.pcBox = pcBox;
-      pcBoxSearch = '';
-      pcBoxFilter = 'all';
-      expandedTeamUids.clear();
-      const detectedStarter = S.detectStarterFromIds([
-        ...parsed.party.map(p => p.id),
-        ...pcBox.map(p => p.id)
-      ]);
-      if (detectedStarter) S.data.playerStarter = detectedStarter;
-
-      S.data.trainerMeta = {
-        trainerName: parsed.trainerName,
-        playtime: parsed.playtime,
-        money: parsed.money,
-        badgeCount: parsed.badgeCount,
-        versionName: parsed.versionName || 'Pokémon White 2'
-      };
-      S.data.dismissedOnboarding = true;
-      S.data.currentStage = parsed.suggestedStage;
-      const nextBoss = window.W2_BOSSES.find(b => b.stage === parsed.suggestedStage && b.group === 'gym')
-        || window.W2_BOSSES.find(b => b.stage === parsed.suggestedStage);
-      if (nextBoss) {
-        S.data.selectedBossId = nextBoss.id;
-        S.data.selectedBossSlot = 0;
-        if (S.data.bossGroupFilter !== 'all') {
-          S.data.bossGroupFilter = nextBoss.group;
-        }
-      }
-      S.save();
-      const b2Note = parsed.versionId === 23 ? ' · Lưu ý: lộ trình/khu vực trong app theo White 2' : '';
-      toast(`Đã nạp "${parsed.trainerName}" [${parsed.versionName}] (${parsed.badgeCount} huy hiệu • ${S.data.team.length} Party • ${S.data.pcBox.length} PC Box${b2Note})!`);
-      render();
+      await loadSavArrayBuffer(buf, '');
     } catch (err) {
       toast('Lỗi đọc .sav: ' + err.message);
+    }
+  }
+
+  // ==========================================================================
+  // WIRELESS DSi WI-FI SYNC MODAL, SD BROWSER, AUTO-POLL & CROSS-DEVICE #sync
+  // ==========================================================================
+  let dsiSyncModalEl = null;
+  let dsiSyncActiveTab = 'wifi'; // 'wifi' | 'phone' | 'setup'
+  let dsiBridgeInfo = null;
+  let dsiSessionPass = '';
+  let dsiBrowseState = null; // { dir, entries }
+  let dsiPollTimer = null;
+
+  function getBridgeBaseUrl() {
+    if (location.protocol === 'http:' && location.port && location.port !== '80') {
+      return location.origin;
+    }
+    const cfg = S.data.dsiSync || {};
+    return String(cfg.bridgeUrl || 'http://127.0.0.1:47200').replace(/\/+$/, '');
+  }
+
+  function updateBridgeDotUi() {
+    const dot = document.getElementById('dsiBridgeDot');
+    if (dot) dot.hidden = !(dsiBridgeInfo && dsiBridgeInfo.ok);
+  }
+
+  async function pingDsiBridge(timeoutMs = 1500) {
+    const base = getBridgeBaseUrl();
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const resp = await fetch(`${base}/api/ping`, {
+        cache: 'no-store',
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      if (data && data.app === 'unova-dsi-bridge') {
+        dsiBridgeInfo = data;
+        updateBridgeDotUi();
+        return data;
+      }
+    } catch (_e) {
+      // Bridge not running
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    dsiBridgeInfo = null;
+    updateBridgeDotUi();
+    return null;
+  }
+
+  async function fetchCachedSaveFromBridge(prefix = 'Wi-Fi DSi · ') {
+    const base = getBridgeBaseUrl();
+    const resp = await fetch(`${base}/api/latest.sav`, { cache: 'no-store' });
+    if (!resp.ok) {
+      let msg = 'Chưa có file save nào trên Bridge.';
+      try { const j = await resp.json(); if (j.error) msg = j.error; } catch (_e) {}
+      throw new Error(msg);
+    }
+    const etag = resp.headers.get('ETag') || '';
+    const syncTime = resp.headers.get('X-Sync-Time') || new Date().toISOString();
+    const buf = await resp.arrayBuffer();
+    await loadSavArrayBuffer(buf, prefix);
+    if (!S.data.dsiSync) S.data.dsiSync = {};
+    if (etag) S.data.dsiSync.lastEtag = etag;
+    S.data.dsiSync.lastSyncAt = syncTime;
+    S.save();
+  }
+
+  function syncAutoPollTimer() {
+    if (dsiPollTimer) { clearInterval(dsiPollTimer); dsiPollTimer = null; }
+    if (!(S.data.dsiSync && S.data.dsiSync.autoPoll)) return;
+    dsiPollTimer = setInterval(async () => {
+      const info = await pingDsiBridge(1500);
+      if (info && info.hasCachedSave && info.etag && info.etag !== (S.data.dsiSync && S.data.dsiSync.lastEtag)) {
+        try {
+          await fetchCachedSaveFromBridge('Tự đồng bộ · ');
+        } catch (_e) {}
+      }
+    }, 5000);
+  }
+
+  function closeDsiSyncModal() {
+    if (dsiSyncModalEl) dsiSyncModalEl.hidden = true;
+  }
+
+  function buildShareSyncUrl() {
+    const base = (location.protocol === 'http:' || location.protocol === 'https:')
+      ? `${location.origin}${location.pathname}`
+      : 'https://dreamfog20.github.io/pokemon-white2-companion/';
+    return `${base}#sync=${S.encodeSyncPayload()}`;
+  }
+
+  function renderDsiSyncModalContent() {
+    if (!dsiSyncModalEl) return;
+    const cfg = S.data.dsiSync || {};
+    const online = Boolean(dsiBridgeInfo && dsiBridgeInfo.ok);
+    const tab = dsiSyncActiveTab;
+    const shareUrl = S.data.team.length ? buildShareSyncUrl() : '';
+
+    let tabBody = '';
+    if (tab === 'wifi') {
+      const parentDir = dsiBrowseState && dsiBrowseState.dir && dsiBrowseState.dir !== '/'
+        ? (dsiBrowseState.dir.split('/').slice(0, -1).join('/') || '/')
+        : null;
+
+      tabBody = `
+        <div class="dsi-status-bar ${online ? 'online' : 'offline'}">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
+            ${I.svg(online ? 'checkCircle' : 'alertTriangle', 15)}
+            <div class="small" style="line-height:1.4">
+              ${online
+                ? `<strong>Bridge đang chạy</strong> <span class="mono">(${esc(getBridgeBaseUrl())})</span>${dsiBridgeInfo.hasCachedSave ? `<br><span class="muted">Bản gần nhất: <strong>${esc(dsiBridgeInfo.lastFileName)}</strong></span>` : ''}`
+                : `<strong>Chưa thấy Bridge trên PC</strong><br><span class="muted">Mở file <code>Start-DSi-Sync.bat</code> trong thư mục app rồi bấm Kiểm tra lại.</span>`}
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-sm" id="btnDsiRecheck">${I.svg('refresh', 12)} Kiểm tra</button>
+            ${online && dsiBridgeInfo.hasCachedSave ? `<button type="button" class="btn btn-primary btn-sm" id="btnDsiLoadCached">${I.svg('download', 12)} Nạp bản gần nhất</button>` : ''}
+          </div>
+        </div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <span class="small muted" style="font-weight:600">Preset máy DSi:</span>
+          <button type="button" class="filter-tab ${Number(cfg.port || 21) === 21 ? 'active' : ''}" data-dsi-preset="21">DSi FTP (WPA2 · Cổng 21)</button>
+          <button type="button" class="filter-tab ${Number(cfg.port) === 5000 ? 'active' : ''}" data-dsi-preset="5000">ftpd.nds (Cổng 5000)</button>
+        </div>
+
+        <div class="dsi-form-grid">
+          <div>
+            <label for="dsiHostInp" class="small muted">IP máy DSi (xem trên màn hình DSi)</label>
+            <input id="dsiHostInp" class="input mono" placeholder="VD: 192.168.1.42" value="${esc(cfg.host || '')}" />
+          </div>
+          <div>
+            <label for="dsiPortInp" class="small muted">Cổng FTP</label>
+            <input id="dsiPortInp" type="number" min="1" max="65535" class="input mono" value="${esc(cfg.port || 21)}" />
+          </div>
+        </div>
+
+        <div class="dsi-form-grid two">
+          <div>
+            <label for="dsiUserInp" class="small muted">User (để trống nếu ẩn danh)</label>
+            <input id="dsiUserInp" class="input mono" placeholder="(trống hoặc tên user)" value="${esc(cfg.user || '')}" />
+          </div>
+          <div>
+            <label for="dsiPassInp" class="small muted">Mật khẩu / Mã PIN trên DSi</label>
+            <input id="dsiPassInp" class="input mono" placeholder="Mã PIN hiện trên DSi" value="${esc(dsiSessionPass)}" />
+          </div>
+        </div>
+
+        <div>
+          <label for="dsiPathInp" class="small muted">Đường dẫn file .sav trên thẻ SD DSi</label>
+          <div style="display:flex;gap:6px;margin-top:3px">
+            <input id="dsiPathInp" class="input mono" style="flex:1;min-width:0" placeholder="VD: /sd/1. Game NDS/saves/PKM-White2.sav" value="${esc(cfg.remotePath || '')}" />
+            <button type="button" class="btn btn-sm" id="btnDsiBrowse" style="white-space:nowrap" ${online ? '' : 'disabled'}>${I.svg('folder', 13)} Duyệt thẻ SD</button>
+          </div>
+        </div>
+
+        ${dsiBrowseState ? `
+          <div class="ftp-browser-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
+              <span class="small mono" style="color:var(--ink-secondary)">Thư mục: <strong>${esc(dsiBrowseState.dir)}</strong></span>
+              ${parentDir ? `<button type="button" class="btn btn-sm" id="btnFtpUp">← Thư mục cha</button>` : ''}
+            </div>
+            <div class="ftp-browser-list">
+              ${dsiBrowseState.entries.length ? dsiBrowseState.entries.map(en => `
+                <button type="button" class="ftp-entry-btn ${en.isSav ? 'is-sav' : ''}"
+                  data-ftp-entry="${esc(en.path)}" data-ftp-isdir="${en.isDir ? '1' : '0'}">
+                  <span class="ftp-entry-name">${I.svg(en.isDir ? 'folder' : 'gamepad', 13)} <span>${esc(en.name)}</span></span>
+                  <span class="small muted mono">${en.isDir ? 'Mở →' : `${Math.round((en.size || 0) / 1024)} KB`}</span>
+                </button>
+              `).join('') : '<div class="small muted" style="padding:8px">Không có thư mục hoặc file .sav nào ở đây.</div>'}
+            </div>
+          </div>
+        ` : ''}
+
+        <div id="dsiSyncMsgSlot" class="small muted"></div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <label class="small" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink-secondary)">
+            <input type="checkbox" id="chkDsiAutoPoll" ${cfg.autoPoll ? 'checked' : ''} />
+            <span>Tự cập nhật khi có bản mới (5s/lần)</span>
+          </label>
+          <button type="button" class="btn btn-primary" id="btnDsiPullNow" ${online ? '' : 'disabled'}>
+            ${I.svg('wifi', 14)} Đồng bộ Save từ DSi ngay
+          </button>
+        </div>
+
+        ${online && dsiBridgeInfo.lanEnabled ? `
+          <div class="small" style="background:var(--bg-well);border:1px solid var(--border-subtle);border-radius:var(--radius-sm);padding:8px 10px">
+            <strong>Mở trên điện thoại (cùng Wi-Fi):</strong> <span class="mono" style="color:var(--accent)">${esc(dsiBridgeInfo.lanUrl)}</span> — bật <em>Tự cập nhật</em> để điện thoại tự đổi đội hình ngay sau khi đồng bộ từ DSi!
+          </div>
+        ` : ''}
+      `;
+    } else if (tab === 'phone') {
+      tabBody = `
+        <div class="help-section">
+          <div class="small" style="font-weight:700;color:var(--ink-primary)">${I.svg('link', 14)} Cách 1 · Gửi Link đồng bộ Team sang Điện thoại (không cần server)</div>
+          <div class="small muted">Nén toàn bộ Team (6 con, Level, 4 chiêu, Nature, Item, Friendship, IV/EV, Stage) thành 1 đường link ngắn. Gửi qua Zalo/Messenger rồi mở trên điện thoại là nhận đủ đội hình ngay!</div>
+          ${shareUrl ? `
+            <textarea id="syncLinkOutput" class="sync-link-area" readonly aria-label="Đường link đồng bộ đội hình">${esc(shareUrl)}</textarea>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <button type="button" class="btn btn-primary btn-sm" id="btnCopySyncLink">${I.svg('link', 13)} Chép link đồng bộ (${S.data.team.length} Pokémon)</button>
+              <span class="small muted mono">${shareUrl.length} ký tự</span>
+            </div>
+          ` : `<div class="small muted">Chưa có Pokémon nào trong Team để tạo link. Hãy nạp .sav hoặc thêm Pokémon trước!</div>`}
+        </div>
+
+        <div class="help-section">
+          <div class="small" style="font-weight:700;color:var(--ink-primary)">Nhận đội hình từ Link đồng bộ</div>
+          <div style="display:flex;gap:6px">
+            <input id="inpApplySyncLink" class="input mono" style="flex:1;min-width:0" placeholder="Dán link #sync=... vào đây" />
+            <button type="button" class="btn btn-sm" id="btnApplySyncLink" style="white-space:nowrap">Nạp ngay</button>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="small" style="font-weight:700;color:var(--ink-primary)">${I.svg('smartphone', 14)} Cách 2 · Lấy thẳng file .sav từ DSi sang Điện thoại (không cần PC)</div>
+          <div class="small" style="color:var(--ink-secondary);line-height:1.5">
+            <div>1. Trên DSi: mở <strong>DSi FTP</strong> (kết nối chung Wi-Fi nhà với điện thoại).</div>
+            <div>2. Trên Điện thoại: mở app FTP miễn phí (<strong>Android:</strong> <em>Cx File Explorer</em> hoặc <em>Solid Explorer</em> · <strong>iOS:</strong> <em>Owlfiles</em>) → kết nối <code>ftp://IP-DSi</code> (chế độ Passive, Plain FTP) → tải file <code>.sav</code> về máy (chỉ mất ~1 giây).</div>
+            <div>3. Mở <strong>Unova Tactical Dex</strong> trên điện thoại → bấm <strong>Đọc .sav</strong> chọn file vừa tải là xong!</div>
+          </div>
+        </div>
+      `;
+    } else {
+      tabBody = `
+        <div class="help-section">
+          <div class="small" style="font-weight:700;color:var(--ink-primary)">Bước 1 · Cài DSi FTP lên thẻ nhớ DSi (chỉ cần cắm thẻ ĐÚNG 1 LẦN này)</div>
+          <div class="small" style="color:var(--ink-secondary);line-height:1.55">
+            <div>• Tải <strong>DSi FTP (hỗ trợ Wi-Fi WPA2 hiện đại)</strong> tại: <a href="https://github.com/nuraghex/dsi-ftp-nand-sd/releases" target="_blank" rel="noopener" style="color:var(--accent)">github.com/nuraghex/dsi-ftp-nand-sd/releases</a> → giải nén chép file <code>dsiftp.dsi</code> vào thẻ SD DSi.</div>
+            <div>• (Hoặc bản thay thế: <a href="https://github.com/mtheall/ftpd/releases" target="_blank" rel="noopener" style="color:var(--accent)">mtheall/ftpd</a> → file <code>ftpd.nds</code>, cổng mặc định <code>5000</code>).</div>
+            <div>• <strong>Cài Wi-Fi WPA2 trên DSi:</strong> Vào <em>System Settings → Internet → Connection Settings → Advanced Setup (Connections 4, 5 hoặc 6)</em> để nối mạng Wi-Fi 2.4GHz nhà bạn (lưu ý DSi không hỗ trợ mạng chỉ WPA3 hoặc 5GHz).</div>
+            <div>• Chạy <code>dsiftp.dsi</code> bằng <strong>TWiLight Menu++</strong> (ở chế độ <em>DSi Mode</em>) hoặc <strong>Unlaunch</strong> → màn hình DSi hiện địa chỉ IP &amp; mã PIN (tốc độ tải ~600 KB/s → file save 512 KB tải xong dưới 1 giây!).</div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="small" style="font-weight:700;color:var(--ink-primary)">Bước 2 · Chạy Bridge trên Windows mỗi lần muốn đồng bộ 1 chạm</div>
+          <div class="small" style="color:var(--ink-secondary);line-height:1.55">
+            <div>• Mở đúp file <code>Start-DSi-Sync.bat</code> trong thư mục app trên PC (không cần cài Node.js hay Python — chạy sẵn bằng Windows PowerShell).</div>
+            <div>• Quay sang tab <strong>DSi → App (Wi-Fi)</strong> → nhập IP DSi, bấm <strong>Duyệt thẻ SD</strong> chọn đúng file <code>.sav</code> 1 lần duy nhất (app tự nhớ đường dẫn cho các lần sau) → bấm <strong>Đồng bộ Save từ DSi ngay</strong>!</div>
+            <div class="muted" style="margin-top:3px"><em>An toàn tuyệt đối: Bridge chỉ dùng lệnh ĐỌC (Download/List), không có mã ghi/xóa và DSi FTP cũng tự khóa ghi NAND mặc định.</em></div>
+          </div>
+        </div>
+      `;
+    }
+
+    dsiSyncModalEl.innerHTML = `
+      <div class="move-modal-card" style="max-width:560px">
+        <div class="move-modal-head">
+          <div>
+            <h3 id="dsiSyncModalTitle" style="margin:0;font-family:var(--font-heading);font-size:18px">${I.svg('wifi', 17)} Đồng Bộ DSi Không Dây (Wi-Fi)</h3>
+            <div class="small muted" style="margin-top:3px">Đọc trực tiếp file save từ thẻ SD DSi qua Wi-Fi — không cần tháo thẻ nhớ!</div>
+          </div>
+          <button type="button" class="icon-btn" id="btnCloseDsiSync" aria-label="Đóng cửa sổ đồng bộ">${I.svg('x', 16)}</button>
+        </div>
+
+        <div class="mode-switch" role="tablist" aria-label="Phương thức đồng bộ không dây">
+          <button type="button" class="mode-btn ${tab === 'wifi' ? 'active' : ''}" data-dsisync-tab="wifi">${I.svg('wifi', 13)} DSi → App (Wi-Fi)</button>
+          <button type="button" class="mode-btn ${tab === 'phone' ? 'active' : ''}" data-dsisync-tab="phone">${I.svg('smartphone', 13)} Sang Điện thoại</button>
+          <button type="button" class="mode-btn ${tab === 'setup' ? 'active' : ''}" data-dsisync-tab="setup">${I.svg('book', 13)} Cài trên DSi (1 lần)</button>
+        </div>
+
+        ${tabBody}
+      </div>
+    `;
+
+    bindDsiSyncModalEvents();
+  }
+
+  function readDsiFormIntoState() {
+    const hostEl = document.getElementById('dsiHostInp');
+    const portEl = document.getElementById('dsiPortInp');
+    const userEl = document.getElementById('dsiUserInp');
+    const passEl = document.getElementById('dsiPassInp');
+    const pathEl = document.getElementById('dsiPathInp');
+    if (!S.data.dsiSync) S.data.dsiSync = {};
+    if (hostEl) S.data.dsiSync.host = hostEl.value.trim();
+    if (portEl) S.data.dsiSync.port = Math.max(1, Math.min(65535, Number(portEl.value) || 21));
+    if (userEl) S.data.dsiSync.user = userEl.value.trim();
+    if (passEl) dsiSessionPass = passEl.value;
+    if (pathEl) S.data.dsiSync.remotePath = pathEl.value.trim();
+    S.save();
+  }
+
+  function bindDsiSyncModalEvents() {
+    const btnX = document.getElementById('btnCloseDsiSync');
+    if (btnX) btnX.addEventListener('click', closeDsiSyncModal);
+
+    dsiSyncModalEl.querySelectorAll('[data-dsisync-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (dsiSyncActiveTab === 'wifi') readDsiFormIntoState();
+        dsiSyncActiveTab = btn.dataset.dsisyncTab;
+        renderDsiSyncModalContent();
+      });
+    });
+
+    const btnRecheck = document.getElementById('btnDsiRecheck');
+    if (btnRecheck) {
+      btnRecheck.addEventListener('click', async () => {
+        readDsiFormIntoState();
+        btnRecheck.disabled = true;
+        await pingDsiBridge(2000);
+        renderDsiSyncModalContent();
+      });
+    }
+
+    const btnLoadCached = document.getElementById('btnDsiLoadCached');
+    if (btnLoadCached) {
+      btnLoadCached.addEventListener('click', async () => {
+        const msgSlot = document.getElementById('dsiSyncMsgSlot');
+        btnLoadCached.disabled = true;
+        if (msgSlot) msgSlot.textContent = 'Đang nạp bản save gần nhất từ Bridge...';
+        try {
+          await fetchCachedSaveFromBridge('Bridge · ');
+          closeDsiSyncModal();
+        } catch (err) {
+          if (msgSlot) msgSlot.innerHTML = `<span style="color:var(--danger-ink)">${esc(err.message)}</span>`;
+          btnLoadCached.disabled = false;
+        }
+      });
+    }
+
+    dsiSyncModalEl.querySelectorAll('[data-dsi-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        readDsiFormIntoState();
+        S.data.dsiSync.port = Number(btn.dataset.dsiPreset) || 21;
+        S.save();
+        renderDsiSyncModalContent();
+      });
+    });
+
+    const runBrowse = async (dir) => {
+      readDsiFormIntoState();
+      const cfg = S.data.dsiSync;
+      const msgSlot = document.getElementById('dsiSyncMsgSlot');
+      if (!cfg.host) {
+        if (msgSlot) msgSlot.innerHTML = `<span style="color:var(--warn-ink)">Hãy nhập IP máy DSi trước (VD: 192.168.1.42).</span>`;
+        return;
+      }
+      if (msgSlot) msgSlot.textContent = `Đang duyệt thẻ SD DSi (${cfg.host}:${cfg.port})...`;
+      try {
+        const resp = await fetch(`${getBridgeBaseUrl()}/api/browse-ftp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            host: cfg.host,
+            port: cfg.port || 21,
+            user: cfg.user || '',
+            pass: dsiSessionPass || '',
+            dir: dir || ''
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) throw new Error(data.error || ('HTTP ' + resp.status));
+        dsiBrowseState = { dir: data.dir, entries: data.entries || [] };
+        renderDsiSyncModalContent();
+      } catch (err) {
+        if (msgSlot) msgSlot.innerHTML = `<span style="color:var(--danger-ink)">Lỗi duyệt FTP: ${esc(err.message)}</span>`;
+      }
+    };
+
+    const btnBrowse = document.getElementById('btnDsiBrowse');
+    if (btnBrowse) btnBrowse.addEventListener('click', () => runBrowse(''));
+
+    const btnFtpUp = document.getElementById('btnFtpUp');
+    if (btnFtpUp && dsiBrowseState) {
+      btnFtpUp.addEventListener('click', () => {
+        const parent = dsiBrowseState.dir.split('/').slice(0, -1).join('/') || '/';
+        runBrowse(parent);
+      });
+    }
+
+    dsiSyncModalEl.querySelectorAll('[data-ftp-entry]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.ftpEntry;
+        if (btn.dataset.ftpIsdir === '1') {
+          runBrowse(target);
+        } else {
+          readDsiFormIntoState();
+          S.data.dsiSync.remotePath = target;
+          S.save();
+          const pathInp = document.getElementById('dsiPathInp');
+          if (pathInp) pathInp.value = target;
+          const msgSlot = document.getElementById('dsiSyncMsgSlot');
+          if (msgSlot) msgSlot.innerHTML = `<span style="color:var(--good-ink)">Đã chọn <strong>${esc(target)}</strong> — bấm "Đồng bộ Save từ DSi ngay"!</span>`;
+        }
+      });
+    });
+
+    const chkPoll = document.getElementById('chkDsiAutoPoll');
+    if (chkPoll) {
+      chkPoll.addEventListener('change', () => {
+        readDsiFormIntoState();
+        S.data.dsiSync.autoPoll = chkPoll.checked;
+        S.save();
+        syncAutoPollTimer();
+        toast(chkPoll.checked ? 'Đã bật tự động cập nhật từ Bridge (5 giây/lần).' : 'Đã tắt tự động cập nhật.');
+      });
+    }
+
+    const btnPull = document.getElementById('btnDsiPullNow');
+    if (btnPull) {
+      btnPull.addEventListener('click', async () => {
+        readDsiFormIntoState();
+        const cfg = S.data.dsiSync;
+        const msgSlot = document.getElementById('dsiSyncMsgSlot');
+        if (!cfg.host) {
+          if (msgSlot) msgSlot.innerHTML = `<span style="color:var(--warn-ink)">Hãy nhập IP máy DSi trước!</span>`;
+          return;
+        }
+        if (!cfg.remotePath) {
+          if (msgSlot) msgSlot.innerHTML = `<span style="color:var(--warn-ink)">Chưa có đường dẫn file .sav — bấm "Duyệt thẻ SD" để chọn file!</span>`;
+          return;
+        }
+        btnPull.disabled = true;
+        if (msgSlot) msgSlot.textContent = `Đang tải file save từ DSi (${cfg.host}:${cfg.port})...`;
+        try {
+          const resp = await fetch(`${getBridgeBaseUrl()}/api/sync-ftp`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              host: cfg.host,
+              port: cfg.port || 21,
+              user: cfg.user || '',
+              pass: dsiSessionPass || '',
+              remotePath: cfg.remotePath
+            })
+          });
+          const data = await resp.json();
+          if (!resp.ok || !data.ok) throw new Error(data.error || ('HTTP ' + resp.status));
+          if (data.resolvedPath) {
+            S.data.dsiSync.remotePath = data.resolvedPath;
+            S.save();
+          }
+          await fetchCachedSaveFromBridge('Wi-Fi DSi · ');
+          await pingDsiBridge(1500);
+          closeDsiSyncModal();
+        } catch (err) {
+          if (msgSlot) msgSlot.innerHTML = `<span style="color:var(--danger-ink)">Lỗi đồng bộ DSi: ${esc(err.message)}</span>`;
+          btnPull.disabled = false;
+        }
+      });
+    }
+
+    const btnCopyLink = document.getElementById('btnCopySyncLink');
+    if (btnCopyLink) {
+      btnCopyLink.addEventListener('click', async () => {
+        const area = document.getElementById('syncLinkOutput');
+        const txt = area ? area.value : buildShareSyncUrl();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(txt);
+          } else if (area) {
+            area.select();
+            document.execCommand('copy');
+          }
+          toast('Đã sao chép link đồng bộ Team — gửi sang điện thoại và mở là xong!');
+        } catch (_e) {
+          if (area) { area.focus(); area.select(); }
+          toast('Hãy bấm Ctrl+C để chép link trong ô bên trên.');
+        }
+      });
+    }
+
+    const btnApplyLink = document.getElementById('btnApplySyncLink');
+    if (btnApplyLink) {
+      btnApplyLink.addEventListener('click', () => {
+        const inp = document.getElementById('inpApplySyncLink');
+        const raw = inp ? inp.value.trim() : '';
+        const idx = raw.indexOf('#sync=');
+        const token = idx >= 0 ? raw.slice(idx + 6) : raw;
+        try {
+          const res = S.applySyncPayload(token);
+          closeDsiSyncModal();
+          toast(`Đã nhận đồng bộ đội hình (${res.count} Pokémon · Stage ${res.stage})!`);
+          render();
+        } catch (err) {
+          toast('Lỗi nạp link đồng bộ: ' + err.message);
+        }
+      });
+    }
+  }
+
+  async function openDsiSyncModal(defaultTab = 'wifi') {
+    dsiSyncActiveTab = defaultTab || 'wifi';
+    if (!dsiSyncModalEl) {
+      dsiSyncModalEl = document.createElement('div');
+      dsiSyncModalEl.id = 'dsiSyncModalBackdrop';
+      dsiSyncModalEl.className = 'move-modal-backdrop';
+      dsiSyncModalEl.setAttribute('role', 'dialog');
+      dsiSyncModalEl.setAttribute('aria-modal', 'true');
+      dsiSyncModalEl.setAttribute('aria-labelledby', 'dsiSyncModalTitle');
+      dsiSyncModalEl.hidden = true;
+      dsiSyncModalEl.addEventListener('click', ev => {
+        if (ev.target === dsiSyncModalEl) closeDsiSyncModal();
+      });
+      document.body.appendChild(dsiSyncModalEl);
+    }
+    dsiSyncModalEl.hidden = false;
+    renderDsiSyncModalContent();
+    if (dsiSyncActiveTab === 'wifi') {
+      await pingDsiBridge(1500);
+      if (!dsiSyncModalEl.hidden && dsiSyncActiveTab === 'wifi') {
+        readDsiFormIntoState();
+        renderDsiSyncModalContent();
+      }
     }
   }
 
@@ -4046,6 +4563,10 @@
   function bindGlobalEvents() {
     const btnHelp = document.getElementById('btnHelpModal');
     if (btnHelp) btnHelp.addEventListener('click', () => openHelpModal());
+    const btnDsiHdr = document.getElementById('btnDsiSyncHeader');
+    if (btnDsiHdr) btnDsiHdr.addEventListener('click', () => openDsiSyncModal('wifi'));
+    const btnDsiMenu = document.getElementById('btnDsiSyncMenu');
+    if (btnDsiMenu) btnDsiMenu.addEventListener('click', () => { closeMoreMenu(); openDsiSyncModal('wifi'); });
     const moreBtn = document.getElementById('btnMoreMenu');
     const moreMenu = document.getElementById('moreMenuDropdown');
     const closeMoreMenu = () => {
@@ -4326,6 +4847,10 @@
       const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
 
       if (e.key === 'Escape') {
+        if (dsiSyncModalEl && !dsiSyncModalEl.hidden) {
+          closeDsiSyncModal();
+          return;
+        }
         if (helpModalEl && !helpModalEl.hidden) {
           closeHelpModal();
           return;
@@ -4374,10 +4899,21 @@
   }
 
   S.load();
+  // Apply cross-device #sync= team link on startup if present
+  if (location.hash && location.hash.startsWith('#sync=')) {
+    try {
+      const syncRes = S.applySyncPayload(location.hash.slice(6));
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (_e) {}
+      setTimeout(() => toast(`Đã nhận đồng bộ đội hình (${syncRes.count} Pokémon · Stage ${syncRes.stage})!`), 150);
+    } catch (err) {
+      setTimeout(() => toast('Link đồng bộ không hợp lệ: ' + err.message), 150);
+    }
+  }
   hydrateStaticIcons();
   bindGlobalEvents();
   render();
   syncHeaderHeight();
+  pingDsiBridge(1200).then(() => syncAutoPollTimer());
   const appHeaderEl = document.querySelector('.app-header');
   if (appHeaderEl && typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(syncHeaderHeight).observe(appHeaderEl);
