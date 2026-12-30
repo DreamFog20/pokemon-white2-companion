@@ -42,16 +42,21 @@ function Get-LocalLanIp() {
       Where-Object {
         $_.OperationalStatus -eq 'Up' -and
         $_.NetworkInterfaceType -ne 'Loopback' -and
-        $_.Description -notmatch 'Virtual|Hyper-V|WSL|Bluetooth|Loopback|TAP|VPN'
+        $_.Description -notmatch 'Virtual|Hyper-V|WSL|Bluetooth|Loopback|TAP|VPN|Cloudflare|WARP|WireGuard|Tailscale|ZeroTier|Wintun' -and
+        $_.Name -notmatch 'WARP|Cloudflare|Tailscale|ZeroTier|vEthernet|WSL'
       }
+    $fallback = $null
     foreach ($ni in $ifaces) {
       foreach ($ua in $ni.GetIPProperties().UnicastAddresses) {
         if ($ua.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork) {
           $ip = $ua.Address.ToString()
-          if ($ip -notlike '169.254.*') { return $ip }
+          if ($ip -like '169.254.*' -or $ip -eq '172.16.0.2') { continue }
+          if ($ip -like '192.168.*') { return $ip }
+          if (-not $fallback) { $fallback = $ip }
         }
       }
     }
+    if ($fallback) { return $fallback }
   } catch {}
   return '127.0.0.1'
 }
@@ -90,13 +95,22 @@ function New-ReadOnlyFtpRequest([string]$uri, [string]$method, [string]$user, [s
   $req.KeepAlive = $false
   $req.Timeout = 10000
   $req.ReadWriteTimeout = 15000
-  if (-not [string]::IsNullOrEmpty($user) -or -not [string]::IsNullOrEmpty($pass)) {
-    $u = if ([string]::IsNullOrEmpty($user)) { 'anonymous' } else { $user }
-    $req.Credentials = New-Object System.Net.NetworkCredential($u, $pass)
+  $uClean = if ([string]::IsNullOrWhiteSpace($user)) { '' } else { $user.Trim() }
+  $pClean = if ([string]::IsNullOrWhiteSpace($pass)) { '' } else { $pass.Trim() }
+  if ($uClean -ne '' -or $pClean -ne '') {
+    $u = if ($uClean -eq '') { 'dsi' } else { $uClean }
+    $req.Credentials = New-Object System.Net.NetworkCredential($u, $pClean)
   } else {
     $req.Credentials = New-Object System.Net.NetworkCredential('anonymous', 'anonymous@local')
   }
   return $req
+}
+
+function Format-FtpError([string]$rawMsg, [string]$ftpHost, [int]$ftpPort) {
+  if ($rawMsg -match '530') {
+    return "Sai ma PIN / mat khau dang nhap DSi (530). Hay kiem tra lai 4 so PIN dang hien tren man hinh DSi (PIN doi moi moi lan mo lai DSi FTP; neu nhap sai qua 5 lan DSi tam khoa 30 giay)."
+  }
+  return "Khong ket noi/tai duoc tu DSi (${ftpHost}:${ftpPort}): $rawMsg"
 }
 
 function Invoke-FtpDownload([string]$ftpHost, [int]$ftpPort, [string]$user, [string]$pass, [string]$remotePath) {
@@ -471,14 +485,20 @@ try {
         }
 
         $result = $null
-        if ([string]::IsNullOrWhiteSpace($dir)) {
-          try {
-            $result = Invoke-FtpList $ftpHost $ftpPort $user $pass '/sd'
-          } catch {
-            $result = Invoke-FtpList $ftpHost $ftpPort $user $pass '/'
+        try {
+          if ([string]::IsNullOrWhiteSpace($dir)) {
+            try {
+              $result = Invoke-FtpList $ftpHost $ftpPort $user $pass '/sd'
+            } catch {
+              if ($_.Exception.Message -match '530') { throw }
+              $result = Invoke-FtpList $ftpHost $ftpPort $user $pass '/'
+            }
+          } else {
+            $result = Invoke-FtpList $ftpHost $ftpPort $user $pass $dir
           }
-        } else {
-          $result = Invoke-FtpList $ftpHost $ftpPort $user $pass $dir
+        } catch {
+          Send-Json $stream 502 @{ ok = $false; error = (Format-FtpError $_.Exception.Message $ftpHost $ftpPort) }
+          continue
         }
         Send-Json $stream 200 @{ ok = $true; dir = $result.dir; entries = $result.entries }
         continue
@@ -524,11 +544,12 @@ try {
             break
           } catch {
             $lastErr = $_.Exception.Message
+            if ($lastErr -match '530') { break }
           }
         }
 
         if (-not $downloaded) {
-          Send-Json $stream 502 @{ ok = $false; error = "Khong tai duoc file tu DSi ($ftpHost`:$ftpPort): $lastErr" }
+          Send-Json $stream 502 @{ ok = $false; error = (Format-FtpError $lastErr $ftpHost $ftpPort) }
           continue
         }
 
